@@ -1,0 +1,45 @@
+# Collision-based candidate generation (see src/riayn/candidates/collision.py).
+#
+# Each method spec is expanded into a grid (list values = sweep). Fields:
+#   quantizer   sign | stochastic
+#   basis       coords | random_proj          (sign + random_proj = SimHash)
+#   positions   random (new bits per table) | fixed (same bits, diversity only from noise)
+#   scheme, temperature, scale                (stochastic only)
+#   bits        key length m (<= 64)
+#   tables      T, number of tables (all values reuse the largest build)
+#   window      partners looked at on each side in key order
+#   same_bucket also require equal keys (bucket mode; use small `bits`)
+# Fixed table and candidate budget = equal cost for every method, except the
+# key computation itself (time_keys_s is reported separately).
+
+name: collision_candidates
+seed: 42
+
+dataset:
+  config: configs/datasets/gooaq-small-dev.yaml
+  subsample: null
+
+candidates_C: [32, 64, 128]
+
+defaults:
+  bits: 32
+  scale: global
+  scheme: probit
+  tables: [4, 8, 16, 32, 64]
+  window: [2, 8]
+  same_bucket: false
+
+methods:
+  # --- baselines -------------------------------------------------------------
+  - {quantizer: sign, basis: coords,      positions: random}   # bit-sampling LSH on sign codes
+  - {quantizer: sign, basis: random_proj, positions: random}   # SimHash forest
+  # --- stochastic 1-bit: noise + new coordinates each table ------------------
+  - {quantizer: stochastic, basis: coords, positions: random, temperature: [0.25, 0.5, 1.0]}
+  # --- stochastic 1-bit, pure: same coordinates, diversity only from the noise
+  - {quantizer: stochastic, basis: coords, positions: fixed,  temperature: [0.5, 1.0]}
+  # --- stochastic on random projections ---------------------------------------
+  - {quantizer: stochastic, basis: random_proj, positions: random, temperature: 0.5}
+  - {quantizer: stochastic, basis: random_proj, positions: fixed,  temperature: [0.5, 1.0]}
+  # --- bucket mode: short keys, partners must share the bucket ----------------
+  - {quantizer: sign,       basis: coords, positions: random, bits: 12, window: 8, same_bucket: true}
+  - {quantizer: stochastic, basis: coords, positions: random, bits: 12, window: 8, same_bucket: true, temperature: 0.5}

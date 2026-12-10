@@ -221,3 +221,25 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- RIAYN project-specific ----
+# Datasets and derived artifacts are large: never commit them
+data/raw/*
+data/gold/*
+data/processed/*
+!data/**/.gitkeep
+!data/README.md
+# Per-run outputs (keep only aggregated tables)
+results/runs/*
+results/logs/*
+!results/**/.gitkeep
+# Exploratory figures are regenerable; paper figures are versioned
+figures/exploratory/*
+!figures/exploratory/.gitkeep
+# LaTeX build products
+docs/report/*.aux
+docs/report/*.log
+docs/report/*.out
+docs/report/*.bbl
+docs/report/*.blg
+docs/report/*.synctex.gz

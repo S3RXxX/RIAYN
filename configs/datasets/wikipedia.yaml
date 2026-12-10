@@ -1,0 +1,12 @@
+# SISAP 2026 Task 1 official test set (Wikipedia embeddings).
+# TODO: fill in from the real file. Inspect it with
+#   python scripts/inspect_h5.py data/raw/<file>.h5
+# and copy the keys and k from the task's config.json.
+name: wikipedia
+path: data/raw/TODO.h5
+data_key: train                # TODO check
+gold_key: allknn/knns          # TODO check (1-based ids expected, self first)
+gold_dists_key: allknn/dists   # TODO check
+k: 15                          # TODO check
+metric: ip                     # TODO check vectors are unit-norm
+dtype: float16                 # in-memory storage; computations are float32

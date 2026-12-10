@@ -1,0 +1,10 @@
+# SISAP 2026 Task 1 spot-check (dev) dataset, from the TIRA training bundle
+# task-1-spot-check-20260602-training. Vectors are unit-norm, so the metric is
+# inner product (= cosine similarity, higher is closer).
+name: gooaq-small-dev
+path: data/raw/benchmark-dev-gooaq-small.h5
+data_key: train
+gold_key: allknn/knns          # 1-based ids, self at column 0, 32 stored
+gold_dists_key: allknn/dists   # similarities, descending
+k: 15
+metric: ip

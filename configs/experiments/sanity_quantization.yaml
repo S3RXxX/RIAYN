@@ -1,0 +1,27 @@
+# First sanity experiment: how well does Hamming distance over 1-bit sketches
+# rank the true neighbours?
+#
+# For each quantizer setting we compute, for every point, its C nearest points
+# by total Hamming distance (brute force), then:
+#   - hamming_recall:   recall@k of the Hamming top-k itself (no exact distances)
+#   - rerank_recall@C:  recall@k after reranking the Hamming top-C with exact
+#                       inner products (= share of true neighbours among the candidates)
+# Methods:
+#   sign       deterministic sign quantization (R=1 only, repeating it changes nothing)
+#   stochastic stochastic 1-bit quantization, R independent sketches, summed Hamming
+#   simhash    random-hyperplane LSH with the same bit budget (R x d bits), a classic baseline
+
+name: sanity_quantization
+seed: 42
+
+dataset:
+  config: configs/datasets/gooaq-small-dev.yaml
+  subsample: null           # full dev file: 10k points
+
+candidates_C: [15, 32, 64, 128, 256]
+
+methods:
+  - {method: sign}
+  - {method: stochastic, scheme: probit,  scale: global, temperature: [0.25, 0.5, 1.0, 2.0], repetitions: [1, 4, 16, 32]}
+  - {method: stochastic, scheme: inverse, scale: global, temperature: [0.25, 0.5, 1.0, 2.0], repetitions: [1, 4, 16, 32]}
+  - {method: simhash, repetitions: [1, 4, 16, 32]}

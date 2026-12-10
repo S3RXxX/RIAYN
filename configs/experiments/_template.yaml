@@ -1,0 +1,28 @@
+# Copy this file to configs/experiments/<name>.yaml for each experiment.
+# Every run writes its outputs to results/runs/<name>/<timestamp>/ together
+# with a copy of this config, so any table/figure can be traced back to it.
+
+name: template
+seed: 42
+
+dataset:
+  config: configs/datasets/TODO.yaml   # which dataset file to use
+  subsample: null                      # e.g. 100000 for quick iteration; null = full
+
+k: 15                                  # neighbours per node (TODO: confirm task value)
+
+quantization:
+  kind: stochastic                     # sign | stochastic
+  repetitions: 8                       # R independent 1-bit sketches
+  temperature: 1.0                     # controls how noisy bits near 0 are
+
+candidates:
+  method: TODO                         # how sketch collisions become candidates
+  max_candidates: 64
+
+refinement:
+  method: none                         # none | nn_descent | beam_search
+  iterations: 0
+
+eval:
+  recall_at: [15]
