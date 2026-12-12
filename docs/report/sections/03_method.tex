@@ -1,0 +1,50 @@
+\section{Method}\label{sec:method}
+
+RIAYN has five stages: encoding, a random leader forest, leaf-wise candidate generation, gated and chunked
+NN-descent, and a Monte Carlo stopping rule that decides when the last stage ends.
+
+\subsection{Representation}\label{sec:repr}
+Each vector is rotated by a randomized Hadamard transform~\cite{ailon2009fjlt} in one round. One, two and three
+rounds give exact int8 $k$NN recall of 0.9918, 0.9920 and 0.9920. The rotated vector is quantized to int8 with
+a global scale ($\pm 4$ standard deviations; $5\cdot10^{-5}$ of the coordinates are clipped). The 1-bit sign
+sketch (1024 bits, i.e.\ 16 machine words) is derived from the int8 codes with an AVX2 compare-and-movemask. At
+6.35M points this needs 6.5\,GB of int8 data plus 0.8\,GB of sketches, so a run fits in about 10\,GB in total.
+
+\subsection{Random leader forest}\label{sec:forest}
+Each tree node draws uniformly random leaders: at most 1000, or 0.5\% of the points in the node. Every point is
+ranked against all leaders by Hamming distance. The 10 closest leaders are re-scored with exact int8 products,
+and the point joins its $f$ best leaders, with fanout $f$ set to 4, 2 and 1 at depths 1, 2 and 3. Recursion stops
+at leaves of at most 512 points.
+
+\subsection{Leaves}\label{sec:leaves}
+Inside a leaf, RIAYN computes a symmetric Hamming Gram matrix with AVX2 population counts. For each row a
+histogram selection picks the 8 Hamming-closest points. Their exact int8 products are computed and inserted into
+both points' candidate pools, which hold 20 entries each.
+
+\subsection{Gated, chunked NN-descent}\label{sec:nnd}
+Local joins sample 8 new and 8 reverse neighbours per point~\cite{dong2011nndescent}. A pair $(u,v)$ at Hamming
+distance $h$ gets an exact product only if
+\begin{equation}
+  \hat s(h) + z\,\hat\sigma \;>\; \min\bigl(\tau_u, \tau_v\bigr),
+  \qquad \hat s(h) = a + b\cos(\pi h / D),
+  \label{eq:gate}
+\end{equation}
+where $\tau_u$ is the smallest similarity in $u$'s pool, $D=1024$, $\hat\sigma$ is the residual standard
+deviation of the linear model, and $z=2$. The model is refitted on pool pairs at every iteration. Each iteration
+runs as 8 random chunks: every point gets a random key, and the stopping rule is checked between chunks.
+
+\subsection{Monte Carlo stopping rule}\label{sec:stop-rule}
+At index time, $m=300$ points are drawn uniformly at random. Their exact int8 top-15 is found with a Hamming
+prefilter: a two-pass radius search keeps about 2000 candidates, which are then scored exactly. This agrees with
+brute force on 99.93\% of neighbours and costs \SIrange{1.3}{1.8}{s} at 2M points.
+
+After each chunk, the recall of each sampled point is computed. The estimate is post-stratified~\cite{holt1979poststrat}
+on the current 15th similarity in each point's pool, a quantity every point carries at no cost. Decile
+boundaries for the strata come from 100,000 random rows, so each of the 10 strata has population weight
+$W_h = 1/10$. With stratum sample means $\bar r_h$ and variances $s_h^2$ over $m_h$ sampled points,
+\begin{equation}
+  \hat R = \sum_h W_h \bar r_h, \qquad
+  \widehat{\mathrm{se}}^2 = \sum_h W_h^2 \frac{s_h^2}{m_h},
+  \label{eq:poststrat}
+\end{equation}
+and the run stops when $\hat R - 1.645\,\widehat{\mathrm{se}} \geq 0.8$.

@@ -1,0 +1,13 @@
+\section{Future work}\label{sec:future}
+
+\begin{itemize}[leftmargin=*]
+  \item Port the Monte Carlo stopping rule to the winner's PiPNN engine~\cite{rubel2026task1} and measure the time
+        saved against its 14-configuration portfolio.
+  \item Re-run the comparison on a larger machine with the full 6.35M set, for all three methods.
+  \item Reduce the cost of each exact comparison, which is the real bottleneck: shorter codes for refinement, or
+        a two-stage int4/int8 product.
+  \item Use sequential testing, for example an always-valid confidence sequence~\cite{howard2021confseq}, so that
+        checking after every chunk does not inflate the risk of stopping early.
+  \item Connect with the other two parts of the project: test whether the stopping rule can certify the recall
+        of beam-search indexes (part~1), and compare it with SOLO's computed recall~\cite{chavez2026solo} (part~2).
+\end{itemize}

@@ -1,0 +1,24 @@
+\section{Discussion}\label{sec:discussion}
+
+\paragraph{Why noise in codes and decisions hurts.}
+A stochastic quantizer~\cite{gray1993dither} or a randomized assignment is unbiased. But ranking, which is all a
+$k$NN graph needs, is hurt by variance, not by bias. The deterministic Hamming gate of \cref{eq:gate} already
+approximates the optimal rule ``compute the product if $P(\text{improve}) > c$'', so randomizing it only adds
+variance.
+
+\paragraph{Why sampling for estimation helps.}
+The question ``is the graph good enough yet?'' asks about a population mean, and a few hundred random points
+answer it to within about $\pm 0.009$. Post-stratifying on a quantity every point already carries (its 15th pool
+similarity) reduces the variance at no extra cost. This is where randomness cannot be replaced: a deterministic
+pipeline must either run too many iterations or rely on a portfolio tuned against ground truth, as both top
+entries do. SOLO~\cite{chavez2026solo} reaches a similar conclusion for search indexes, by a different route.
+
+\paragraph{Limitations.}
+\begin{itemize}[leftmargin=*]
+  \item The same-machine comparison uses 2M points, not the full 6.35M set.
+  \item All runs are on one laptop, with heat drift between consecutive runs.
+  \item Two of the six rows in \cref{tab:compare} are single runs.
+  \item The winner's ``tuned'' variants were tuned by us, not by its authors.
+  \item We did not port RIAYN's stopping rule to the winner's engine. It would probably help that engine as
+        much as it helps ours, which would support the rule as a contribution independent of the pipeline.
+\end{itemize}

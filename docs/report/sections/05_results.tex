@@ -1,0 +1,159 @@
+\section{Results}\label{sec:results}
+
+\subsection{Same-machine comparison}\label{sec:res-compare}
+
+\Cref{tab:compare} and \cref{fig:compare} give the fastest configuration of each method that reaches
+recall@15~$\geq 0.8$ on the 2M subset.
+
+\begin{table}[t]
+  \centering
+  \caption{Fastest configuration with recall@15~$\geq 0.8$ per method (2M subset, 8 CPUs, wall clock from load
+    to exit, mean of 4 runs unless noted). Recall is on 10,000 random queries. Source:
+    \repo{docs/related_work/fair_comparison.md}, \repo{results/compare/eval_10k.txt}.}
+  \label{tab:compare}
+  \small
+  \begin{tabularx}{\linewidth}{@{}Xllr@{}}
+    \toprule
+    Method & Configuration & Time (s) & Recall \\
+    \midrule
+    Winner~\cite{rubel2026task1}, variant tuned on the subset & \texttt{v\_521\_nf32} & \textbf{23.5} & 0.806 \\
+    RIAYN, fixed iterations, tuned on the subset & \texttt{f421\_2p75} & 25.5 (1 run) & 0.808 \\
+    RIAYN, fixed iterations & \texttt{f421\_3p0} & 26.2 & 0.818 \\
+    Winner, as submitted (best of its 14) & \texttt{01\_a\_531\_nf32} & 27.0 & 0.839 \\
+    \textbf{RIAYN, self-stopping (no ground truth)} & \texttt{s321c8} & 27.3 & 0.805--0.810 \\
+    PLS~\cite{pls2026task1} & \texttt{qn8\_ln2\_k96} & 76.7 (1 run) & 0.819 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig1_fair_comparison}
+  \caption{Fastest configuration with recall@15~$\geq 0.8$ per method. Times are means of 4 runs except the
+    tuned fixed-iteration RIAYN row (1 run) and PLS (1 run).}
+  \label{fig:compare}
+\end{figure}
+
+\begin{itemize}[leftmargin=*]
+  \item With equal tuning effort the winner is about 7\% faster: \SI{23.5}{s} against \SI{25.5}{s}.
+  \item Self-stopping RIAYN (\SI{27.3}{s}) matches the winner's submitted configuration (\SI{27.0}{s}). It is the
+        only entry that decides on its own when to stop.
+  \item Second place is about $3\times$ slower in this setting.
+  \item RIAYN's index build went from \SI{7.4}{s} to \SIrange{1}{3}{s} during this phase of the work. The gains
+        came from a vectorized rotation and int8 packing, a single rotation round, the movemask sketch and the
+        prefiltered sample.
+  \item The build-plus-query times that each program records give the same ordering: winner tuned \SI{22.2}{s},
+        winner as submitted \SI{25.9}{s}, self-stopping RIAYN \SIrange{25.1}{26.3}{s}. The external wall clock
+        adds \SIrange{1}{2}{s} per program for process start, imports and writing the graph.
+  \item Run natively on Windows, self-stopping RIAYN records \SI{25.3}{s} (recall 0.803), the same as inside the
+        container, so Docker adds no overhead.
+\end{itemize}
+
+\subsection{The stopping rule}\label{sec:res-stop}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\linewidth]{fig2_stop_rule}
+  \caption{Risk against speed of the stopping rule, replayed 10,000 times per point on recorded 200k-point
+    graphs ($m=300$). Source: \logref{c}, \repo{scripts/stop_rule_study.py}.}
+  \label{fig:stop}
+\end{figure}
+
+\Cref{fig:stop} replays the rule on recorded graphs.
+\begin{itemize}[leftmargin=*]
+  \item The plain sample mean with $z=1$ stops below 0.8 in 12.3\% of runs.
+  \item Post-stratifying on the 15th pool similarity lowers both the risk and the stopping time: 2.8\% at 3.13
+        iterations, against 3.9\% at 3.25 iterations for the plain mean at the same $z$.
+  \item Raising $m$ to 1000 gives 1.6\% at 2.99 iterations.
+  \item At 2M points the rule is unbiased. On a saved graph whose recall on 12,000 random points is
+        $0.805 \pm 0.002$, the mean estimate over 31 sample seeds is 0.805. The observed spread is 0.0076,
+        against a reported standard error of 0.0087.
+  \item The gap between int8 and float ground truth is $+0.002$.
+  \item Over all honest-stop runs at 2M (\cref{sec:res-random}), the final recall ranged from 0.797 to 0.824.
+\end{itemize}
+
+\subsection{Where randomness helps}\label{sec:res-random}
+
+\Cref{tab:random} lists every stochastic mechanism we tested, grouped by the role randomness plays. Each was
+compared with its deterministic counterpart under the honest stopping rule.
+
+\begin{table}[t]
+  \centering
+  \caption{Stochastic mechanisms by role, and their outcome against the deterministic counterpart. ``log'' refers
+    to sections of \repo{docs/notes/research_log.md}.}
+  \label{tab:random}
+  \small
+  \begin{tabularx}{\linewidth}{@{}p{2.6cm}Xp{4.1cm}l@{}}
+    \toprule
+    Randomness as & Mechanism & Outcome & Source \\
+    \midrule
+    \textbf{Variety} & Random leaders per node and per tree & \textbf{Essential}: cheapest source of different
+      partitions & log 12-12 \\
+    \textbf{Sampling for estimation} & Monte Carlo stopping rule, post-stratified & \textbf{Key contribution}:
+      stopping without ground truth & \cref{sec:res-stop} \\
+    Sampling for work & Random chunks per iteration & Small gain (full set \SI{67.7}{s} $\to$ \SI{63.1}{s}) &
+      \logref{b} \\
+    \midrule
+    \multirow{3}{2.6cm}{Noise in codes} & Independent dithered 1-bit sketches ($\tau>0$) & Worse at every $\tau$ &
+      log 12-12 \\
+     & Shared-threshold dithering, multi-sketch ranking & Same quality as sign, extra cost & log 12-12 \\
+     & Stochastic rounding (2--4 bits) & Worse than deterministic at every width & log ``Adopted tricks'' \\
+    \midrule
+    \multirow{3}{2.6cm}{Noise in decisions} & Thompson (Gumbel) replication~\cite{thompson1933} & Below the
+      deterministic margin rule at equal copies & log ``Adopted tricks'' \\
+     & Bernoulli gate ($P(\text{improve})$ from the gate model) & 7\% slower than the deterministic gate &
+      \logref{d} \\
+     & Thompson bandit choosing the gate per chunk & 4\% slower & \logref{d} \\
+    \midrule
+    \multirow{4}{2.6cm}{Random sub-structures} & Random-word sub-sketch shortlist & Worse initial graph, slower &
+      \logref{e} \\
+     & Random-view leaves; circulant random-tournament leaves & Slower: sparser leaves lose more than 8 copies
+      recover & \logref{e} \\
+     & Random vantage-point trees~\cite{yianilos1993vptree} (as in PLS) & Much weaker cells (initial recall
+      0.09--0.13 vs 0.45) & \logref{b} \\
+     & Two-stage random routing via super-leaders & Partition \SI{-2}{s}, paid back in NN-descent & \logref{e} \\
+    \midrule
+    \multirow{2}{2.6cm}{Biased sampling} & Leader distributions: inverse density, $D^\alpha$~\cite{arthur2007kmeanspp},
+      size-balanced; hard-core leaders & \textbf{No effect} on graph quality & \logref{c}, (e) \\
+     & Rank-biased (hub-aware) reverse sampling~\cite{efraimidis2006reservoir}; weighted chunk order & Neutral &
+      \logref{c}, (e) \\
+    \midrule
+    Adaptive schedules & Random-coordinate early abandon; Monte Carlo tree-vs-iteration scheduler &
+      Neutral / slower & \logref{d} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\linewidth]{fig3_flat_frontier}
+  \caption{Initial-graph recall against time to recall 0.8 for 27 forest variants at 2M points (2 seeds each,
+    honest stop). The grey band is the baseline's mean $\pm 1$ standard deviation over 8 runs. Source:
+    \repo{results/compare/forest_variants_2m_summary.csv}, \logref{e}.}
+  \label{fig:frontier}
+\end{figure}
+
+Three findings stand out.
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Data bias.} On BGE-M3 Wikipedia embeddings the leader distribution does not matter: initial
+        recall is 0.493--0.499 for every distribution tried. Uniform sampling is the right choice, and the
+        cheapest.
+  \item \textbf{A flat frontier} (\cref{fig:frontier}). Making the forest cheaper by sampling less lowers initial
+        recall by just as much as NN-descent then has to recover. Times fall in \SIrange{20.4}{23.8}{s} whether
+        initial recall is 0.33 or 0.52. At this operating point, a second spent on the forest and a second spent
+        on refinement buy about the same recall.
+  \item \textbf{Compute, not memory.} Relabelling points so that near points are adjacent in memory, in the
+        spirit of graph reordering~\cite{coleman2022reorder}, leaves the partition and leaf stages unchanged. It
+        makes NN-descent only about 10\% faster per iteration, which is less than the cost of the permutation
+        (\logref{f}).
+\end{enumerate}
+
+\subsection{Full data set}\label{sec:res-full}
+
+On the full 6.35M set, with 20 threads and an earlier version of the stopping rule (plain estimate, $z=1$,
+4 chunks), RIAYN reaches recall 0.814 in \SI{55.5}{s} plus \SI{18.5}{s} of loading (\logref{b}). On 8 threads it
+reaches 0.808 in \SI{108.3}{s} including load, with a peak memory use of 10.0\,GB.
+
+The published leaderboard~\cite{sisap2026leaderboard}, measured on an 8-vCPU AMD EPYC (Zen~2), has the winner at
+\SI{172.9}{s} and second place at \SI{222.3}{s} on \texttt{wikipedia-dev}. The hardware differs, so this is a
+range check, not a comparison. The same-machine comparison of \cref{sec:res-compare} is the one to cite.

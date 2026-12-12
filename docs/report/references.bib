@@ -1,0 +1,368 @@
+% RIAYN report bibliography.
+% Every entry was checked on 2026-12-12 against Crossref (DOI metadata), the arXiv API, DBLP or the
+% source repository itself. Notes on corrections are in comments next to the entry.
+
+% ---------------------------------------------------------------- challenge, entries, data
+
+@misc{sisap2026,
+  author       = {{SISAP Indexing Challenge organizers}},
+  title        = {{SISAP} 2026 Indexing Challenge},
+  year         = {2026},
+  howpublished = {\url{https://sisap-challenges.github.io/2026/}},
+  note         = {Data: \url{https://huggingface.co/datasets/SISAP-Challenges/SISAP2026}. Accessed 2026-12-12}
+}
+
+@misc{sisap2026leaderboard,
+  author       = {{SISAP Indexing Challenge organizers}},
+  title        = {{SISAP} 2026 Indexing Challenge: final leaderboard},
+  year         = {2026},
+  howpublished = {\url{https://sisap-challenges.github.io/sisap26-leaderboard/}},
+  note         = {Accessed 2026-12-12}
+}
+
+@inproceedings{tellez2023sisap,
+  author    = {Tellez, Eric S. and Aum{\"u}ller, Martin and Ch{\'a}vez, Edgar},
+  title     = {Overview of the {SISAP} 2023 Indexing Challenge},
+  booktitle = {Similarity Search and Applications (SISAP 2023)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {14289},
+  pages     = {255--264},
+  publisher = {Springer},
+  year      = {2023},
+  doi       = {10.1007/978-3-031-46994-7_21}
+}
+
+@inproceedings{tellez2024sisap,
+  author    = {Tellez, Eric S. and Aum{\"u}ller, Martin and Mic, Vladimir},
+  title     = {Overview of the {SISAP} 2024 Indexing Challenge},
+  booktitle = {Similarity Search and Applications (SISAP 2024)},
+  series    = {Lecture Notes in Computer Science},
+  pages     = {255--265},
+  publisher = {Springer},
+  year      = {2024},
+  doi       = {10.1007/978-3-031-75823-2_21}
+}
+
+@inproceedings{tellez2025sisap,
+  author    = {Tellez, Eric S. and Ch{\'a}vez, Edgar and Aum{\"u}ller, Martin and Mic, Vladimir},
+  title     = {Overview of the {SISAP} 2025 Indexing Challenge},
+  booktitle = {Similarity Search and Applications (SISAP 2025)},
+  series    = {Lecture Notes in Computer Science},
+  pages     = {403--414},
+  publisher = {Springer},
+  year      = {2025},
+  doi       = {10.1007/978-3-032-06069-3_33}
+}
+
+@misc{rubel2026task1,
+  author       = {Rubel, Tobias},
+  title        = {sisap2026-task1-submit: {PiPNN}-based submission to {SISAP} 2026 Task 1},
+  year         = {2026},
+  howpublished = {\url{https://github.com/TobiasRubel/sisap2026-task1-submit}},
+  note         = {Task 1 winning entry. Accessed 2026-12-12}
+}
+
+@misc{pls2026task1,
+  author       = {{henrixapp}},
+  title        = {sisap2026-plain-local-search: plain local search for {SISAP} 2026 Task 1},
+  year         = {2026},
+  howpublished = {\url{https://github.com/henrixapp/sisap2026-plain-local-search}},
+  note         = {Task 1 second-place entry. Accessed 2026-12-12}
+}
+
+% arXiv lists the first author as "Jianlv Chen"; the ACL Anthology uses "Jianlyu Chen".
+@inproceedings{chen2024m3,
+  author    = {Chen, Jianlyu and Xiao, Shitao and Zhang, Peitian and Luo, Kun and Lian, Defu and Liu, Zheng},
+  title     = {{M3-Embedding}: Multi-Linguality, Multi-Functionality, Multi-Granularity Text Embeddings
+               Through Self-Knowledge Distillation},
+  booktitle = {Findings of the Association for Computational Linguistics: ACL 2024},
+  pages     = {2318--2335},
+  year      = {2024},
+  url       = {https://aclanthology.org/2024.findings-acl.137},
+  eprint    = {2402.03216},
+  archivePrefix = {arXiv}
+}
+
+% ---------------------------------------------------------------- graph construction
+
+@inproceedings{rubel2026pipnn,
+  author    = {Rubel, Tobias and Wen, Richard and Dhulipala, Laxman and Gottesb{\"u}ren, Lars and
+               Jayaram, Rajesh and {\L}{\k{a}}cki, Jakub},
+  title     = {{PiPNN}: Ultra-Scalable Graph-Based Nearest Neighbor Indexing},
+  booktitle = {Proceedings of the ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD)},
+  year      = {2026},
+  note      = {To appear. arXiv:2602.21247},
+  eprint    = {2602.21247},
+  archivePrefix = {arXiv}
+}
+
+@misc{rubel2026pipnn2,
+  author       = {Rubel, Tobias and Wen, Richard and Blelloch, Guy and Dhulipala, Laxman and
+                  Gottesb{\"u}ren, Lars and {\L}{\k{a}}cki, Jakub and Mirrokni, Vahab},
+  title        = {Turbocharging {PiPNN} for Proximity and $k$-{NN} Graph Building},
+  year         = {2026},
+  howpublished = {arXiv:2611.05690},
+  eprint       = {2611.05690},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{manohar2024parlayann,
+  author    = {Manohar, Magdalen Dobson and Shen, Zheqi and Blelloch, Guy and Dhulipala, Laxman and
+               Gu, Yan and Simhadri, Harsha Vardhan and Sun, Yihan},
+  title     = {{ParlayANN}: Scalable and Deterministic Parallel Graph-Based Approximate Nearest Neighbor
+               Search Algorithms},
+  booktitle = {Proceedings of the 29th ACM SIGPLAN Annual Symposium on Principles and Practice of Parallel
+               Programming (PPoPP)},
+  pages     = {270--285},
+  year      = {2024},
+  doi       = {10.1145/3627535.3638475}
+}
+
+% Crossref swaps the second author's given and family names; the correct name is Moses Charikar.
+@inproceedings{dong2011nndescent,
+  author    = {Dong, Wei and Charikar, Moses and Li, Kai},
+  title     = {Efficient $k$-Nearest Neighbor Graph Construction for Generic Similarity Measures},
+  booktitle = {Proceedings of the 20th International Conference on World Wide Web (WWW)},
+  pages     = {577--586},
+  year      = {2011},
+  doi       = {10.1145/1963405.1963487}
+}
+
+% Published at the IEEE BigData conference, not in IEEE Transactions on Big Data.
+@inproceedings{yan2018rpforest,
+  author    = {Yan, Donghui and Wang, Yingjie and Wang, Jin and Wang, Honggang and Li, Zhenpeng},
+  title     = {K-Nearest Neighbor Search by Random Projection Forests},
+  booktitle = {Proceedings of the IEEE International Conference on Big Data},
+  pages     = {4775--4781},
+  year      = {2018},
+  doi       = {10.1109/BigData.2018.8622307},
+  eprint    = {1812.11689},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{tang2016largevis,
+  author    = {Tang, Jian and Liu, Jingzhou and Zhang, Ming and Mei, Qiaozhu},
+  title     = {Visualizing Large-scale and High-dimensional Data},
+  booktitle = {Proceedings of the 25th International Conference on World Wide Web (WWW)},
+  pages     = {287--297},
+  year      = {2016},
+  doi       = {10.1145/2872427.2883041}
+}
+
+@misc{fu2016efanna,
+  author       = {Fu, Cong and Cai, Deng},
+  title        = {{EFANNA}: An Extremely Fast Approximate Nearest Neighbor Search Algorithm Based on {kNN} Graph},
+  year         = {2016},
+  howpublished = {arXiv:1609.07228},
+  eprint       = {1609.07228},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{yianilos1993vptree,
+  author    = {Yianilos, Peter N.},
+  title     = {Data Structures and Algorithms for Nearest Neighbor Search in General Metric Spaces},
+  booktitle = {Proceedings of the Fourth Annual ACM-SIAM Symposium on Discrete Algorithms (SODA)},
+  pages     = {311--321},
+  year      = {1993}
+}
+
+@article{chavez2001metric,
+  author  = {Ch{\'a}vez, Edgar and Navarro, Gonzalo and Baeza-Yates, Ricardo and Marroqu{\'i}n, Jos{\'e} Luis},
+  title   = {Searching in Metric Spaces},
+  journal = {ACM Computing Surveys},
+  volume  = {33},
+  number  = {3},
+  pages   = {273--321},
+  year    = {2001},
+  doi     = {10.1145/502807.502808}
+}
+
+@inproceedings{coleman2022reorder,
+  author    = {Coleman, Benjamin and Segarra, Santiago and Smola, Alexander and Shrivastava, Anshumali},
+  title     = {Graph Reordering for Cache-Efficient Near Neighbor Search},
+  booktitle = {Advances in Neural Information Processing Systems 35 (NeurIPS)},
+  pages     = {38488--38500},
+  year      = {2022},
+  eprint    = {2104.03221},
+  archivePrefix = {arXiv}
+}
+
+% ---------------------------------------------------------------- Chávez, recent work (part 2 of the project)
+
+@misc{chavez2026talk,
+  author       = {Ch{\'a}vez, Edgar},
+  title        = {New Dogs for Old Tricks, or: How I Learned to Stop Worrying and Love Certified Recall},
+  year         = {2026},
+  howpublished = {Talk slides, \url{https://github.com/zevahcle/new-dogs-for-old-tricks}},
+  note         = {CC BY 4.0. Accessed 2026-12-12}
+}
+
+% Crossref gives volume 144, March 2027 issue; the article is online in 2026.
+@article{chavez2026graft,
+  author  = {Ch{\'a}vez, Edgar},
+  title   = {Graft: Navigable Graphs Grown on Spatial-Approximation Rootstock},
+  journal = {Information Systems},
+  volume  = {144},
+  pages   = {102812},
+  year    = {2027},
+  doi     = {10.1016/j.is.2026.102812}
+}
+
+@misc{chavez2026dense,
+  author       = {Ch{\'a}vez, Edgar},
+  title        = {Building Navigable Graphs Without Search in Three Composable Stages},
+  year         = {2026},
+  howpublished = {arXiv:2610.09041},
+  eprint       = {2610.09041},
+  archivePrefix = {arXiv}
+}
+
+@misc{chavez2026misi,
+  author       = {Ch{\'a}vez, Edgar},
+  title        = {misi: a Metric Inverted Sample Index},
+  year         = {2026},
+  howpublished = {arXiv:2608.27422},
+  eprint       = {2608.27422},
+  archivePrefix = {arXiv}
+}
+
+@misc{chavez2026solo,
+  author       = {Ch{\'a}vez, Edgar},
+  title        = {{SOLO}: Certified-Recall Metric Similarity Search with Scan-Only Sampled Inverted Lists},
+  year         = {2026},
+  howpublished = {arXiv:2610.02387},
+  eprint       = {2610.02387},
+  archivePrefix = {arXiv}
+}
+
+@misc{chavez2026wall,
+  author       = {Ch{\'a}vez, Edgar},
+  title        = {Batched Feedback and the Random-Access Wall in Search-Based Graph Construction},
+  year         = {2026},
+  howpublished = {arXiv:2609.30493},
+  eprint       = {2609.30493},
+  archivePrefix = {arXiv}
+}
+
+% ---------------------------------------------------------------- quantization and kernels
+
+@inproceedings{charikar2002simhash,
+  author    = {Charikar, Moses S.},
+  title     = {Similarity Estimation Techniques from Rounding Algorithms},
+  booktitle = {Proceedings of the 34th Annual ACM Symposium on Theory of Computing (STOC)},
+  pages     = {380--388},
+  year      = {2002},
+  doi       = {10.1145/509907.509965}
+}
+
+@article{ailon2009fjlt,
+  author  = {Ailon, Nir and Chazelle, Bernard},
+  title   = {The Fast {Johnson--Lindenstrauss} Transform and Approximate Nearest Neighbors},
+  journal = {SIAM Journal on Computing},
+  volume  = {39},
+  number  = {1},
+  pages   = {302--322},
+  year    = {2009},
+  doi     = {10.1137/060673096}
+}
+
+@article{gao2024rabitq,
+  author  = {Gao, Jianyang and Long, Cheng},
+  title   = {{RaBitQ}: Quantizing High-Dimensional Vectors with a Theoretical Error Bound for Approximate
+             Nearest Neighbor Search},
+  journal = {Proceedings of the ACM on Management of Data (SIGMOD)},
+  volume  = {2},
+  number  = {3},
+  pages   = {1--27},
+  year    = {2024},
+  doi     = {10.1145/3654970}
+}
+
+@article{andre2015fastscan,
+  author  = {Andr{\'e}, Fabien and Kermarrec, Anne-Marie and Le Scouarnec, Nicolas},
+  title   = {Cache Locality is Not Enough: High-Performance Nearest Neighbor Search with Product Quantization
+             Fast Scan},
+  journal = {Proceedings of the VLDB Endowment},
+  volume  = {9},
+  number  = {4},
+  pages   = {288--299},
+  year    = {2015},
+  doi     = {10.14778/2856318.2856324}
+}
+
+@article{mula2018popcount,
+  author  = {Mu{\l}a, Wojciech and Kurz, Nathan and Lemire, Daniel},
+  title   = {Faster Population Counts Using {AVX2} Instructions},
+  journal = {The Computer Journal},
+  volume  = {61},
+  number  = {1},
+  pages   = {111--120},
+  year    = {2018},
+  doi     = {10.1093/comjnl/bxx046}
+}
+
+@article{gray1993dither,
+  author  = {Gray, Robert M. and Stockham, Thomas G.},
+  title   = {Dithered Quantizers},
+  journal = {IEEE Transactions on Information Theory},
+  volume  = {39},
+  number  = {3},
+  pages   = {805--812},
+  year    = {1993},
+  doi     = {10.1109/18.256489}
+}
+
+% ---------------------------------------------------------------- sampling and statistics
+
+@article{holt1979poststrat,
+  author  = {Holt, D. and Smith, T. M. F.},
+  title   = {Post Stratification},
+  journal = {Journal of the Royal Statistical Society. Series A (General)},
+  volume  = {142},
+  number  = {1},
+  pages   = {33--46},
+  year    = {1979},
+  doi     = {10.2307/2344652}
+}
+
+@article{howard2021confseq,
+  author  = {Howard, Steven R. and Ramdas, Aaditya and McAuliffe, Jon and Sekhon, Jasjeet},
+  title   = {Time-Uniform, Nonparametric, Nonasymptotic Confidence Sequences},
+  journal = {The Annals of Statistics},
+  volume  = {49},
+  number  = {2},
+  pages   = {1055--1080},
+  year    = {2021},
+  doi     = {10.1214/20-AOS1991}
+}
+
+@article{thompson1933,
+  author  = {Thompson, William R.},
+  title   = {On the Likelihood that One Unknown Probability Exceeds Another in View of the Evidence of Two
+             Samples},
+  journal = {Biometrika},
+  volume  = {25},
+  number  = {3--4},
+  pages   = {285--294},
+  year    = {1933},
+  doi     = {10.1093/biomet/25.3-4.285}
+}
+
+@inproceedings{arthur2007kmeanspp,
+  author    = {Arthur, David and Vassilvitskii, Sergei},
+  title     = {k-means++: The Advantages of Careful Seeding},
+  booktitle = {Proceedings of the 18th Annual ACM-SIAM Symposium on Discrete Algorithms (SODA)},
+  pages     = {1027--1035},
+  year      = {2007}
+}
+
+@article{efraimidis2006reservoir,
+  author  = {Efraimidis, Pavlos S. and Spirakis, Paul G.},
+  title   = {Weighted Random Sampling with a Reservoir},
+  journal = {Information Processing Letters},
+  volume  = {97},
+  number  = {5},
+  pages   = {181--185},
+  year    = {2006},
+  doi     = {10.1016/j.ipl.2005.11.003}
+}

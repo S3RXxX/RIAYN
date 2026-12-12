@@ -1,0 +1,29 @@
+\section{Experimental setup}\label{sec:setup}
+
+\paragraph{Data.}
+We use three data sets. The first is the full Task~1 Wikipedia set: 6.35M BGE-M3 embeddings~\cite{chen2024m3},
+1024 dimensions, float16~\cite{sisap2026}. The second is the 200,000-point development file. The third is a 2M
+uniform random subset (seed 2026, \repo{scripts/make_compare_subset.py}), used for the same-machine comparison.
+Ground truth is the exact float top-15, excluding the point itself, for 10,000 random queries. That gives a
+standard error of about 0.002 on recall.
+
+\paragraph{Hardware.}
+All runs use one laptop with an Intel i7-13700H (6 performance and 8 efficiency cores, 20 threads) and 16\,GB of
+RAM. The comparison runs in WSL2 Docker with \texttt{--cpus=8 --memory=9g} and 8 threads per method.
+
+\paragraph{Protocol.}
+The protocol is documented in \repo{scripts/compare/README.md}. Each configuration runs as its own process. Time
+is measured externally from container start to exit, covering load, encode, build and write, with the page cache
+warmed. The winner~\cite{rubel2026task1} was built from source. Its pinned compiler packages no longer exist, so
+we removed only those pins. PLS~\cite{pls2026task1} was built from its own Dockerfile. All three methods read the
+same input file.
+
+\paragraph{Caveats.}
+\begin{itemize}[leftmargin=*]
+  \item We use the 2M subset because PLS needs about 20\,GB at 6.35M points and WSL is capped at 10\,GB.
+  \item PLS runs on AVX2 here, because its \texttt{VPOPCNTDQ} path needs AVX-512.
+  \item Laptop heat makes consecutive runs \SIrange{0.5}{1}{s} slower at 2M, so each study repeats its baseline
+        at the start and at the end.
+  \item The ``winner, tuned'' row comes from cheaper variants of the winner's own settings, tuned on the subset
+        by us rather than by its authors.
+\end{itemize}

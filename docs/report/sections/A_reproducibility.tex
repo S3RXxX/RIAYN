@@ -1,0 +1,12 @@
+\section{Reproducibility}\label{app:repro}
+
+\begin{itemize}[leftmargin=*]
+  \item Native core: \repo{cpp/} (library version 13); Python bindings: \repo{src/riayn/native.py}.
+  \item Challenge-style runner: \repo{scripts/riayn_task1.py} with \repo{configs/task1_portfolio.yaml}.
+  \item Studies: \repo{scripts/stop_rule_study.py}, \repo{scripts/partition_study.py}
+        (\repo{configs/studies/*.yaml}), \repo{scripts/reorder_study.py}, and \repo{scripts/run_native_knn.py}
+        (\repo{configs/experiments/*.yaml}).
+  \item Comparison harness: \repo{scripts/compare/}; scoring: \repo{scripts/eval_compare.py}; figures:
+        \repo{scripts/make_writeup_figures.py}.
+  \item Tests (94): \texttt{python -m pytest -q -p no:anyio}.
+\end{itemize}
