@@ -1,0 +1,54 @@
+# Full pipeline on the Wikipedia dev set (200k x 1024, float16). Expect
+# ~3 s per tree and ~6 s per NN-descent iteration on 20 cores (profiled);
+# the whole grid should take roughly 10 minutes.
+#   forest:     trees x random partition trees, exact kNN in leaves, merged pool of K
+#               forest_temperature = tau of the stochastic routing (0 = deterministic)
+#   nndescent:  iterations of neighbours-of-neighbours, sample/reverse = fan-out,
+#               prefilter = 1-bit Hamming filter before exact dot products:
+#                 none | sign | stochastic (prefilter_repetitions sketches at prefilter_temperature)
+#               prefilter_keep = exact products per point when a prefilter is on
+# Round 1 (2026-12-12) settled: two_points splits, sign prefilter, tau = 0.
+# This round: speed / quality trade-offs.
+
+name: knn_graph_wikipedia
+seed: 42
+threads: null            # null = all cores
+compute_dtype: float32  # one float32 copy of X (float16 data is converted once)
+eval_every_tree: true
+save_graphs: false
+
+dataset:
+  config: configs/datasets/wikipedia.yaml
+  subsample: null
+
+defaults:
+  trees: 8
+  leaf_size: 512
+  k_leaf: 32
+  pool: 32
+  split: two_points
+  forest_temperature: 0.0
+  forest_scheme: probit
+  iterations: 10          # upper bound; delta stops earlier
+  sample: 12
+  reverse: 12
+  delta: 0.001
+  new_only: true          # NN-descent new/old rule
+  prefilter: sign
+  prefilter_keep: 48
+  prefilter_repetitions: 1
+  prefilter_temperature: 0.5
+
+methods:
+  # speed / quality trade-off: number of trees (fewer trees, NN-descent fills the gap)
+  - {trees: [4, 8, 16]}
+  # fewer exact products per point after the 1-bit prefilter
+  - {prefilter_keep: [24, 32]}
+  # smaller leaves: cheaper leaf kNN, weaker initial graph
+  - {leaf_size: 256}
+  # looser stopping rule (saves the last, nearly useless iterations)
+  - {delta: 0.005}
+  # ablation: without the new/old rule (all pairs re-examined every iteration)
+  - {new_only: false}
+  # kept for the record: stochastic routing (no gain at tau<=0.1, worse above)
+  - {forest_temperature: 0.05}

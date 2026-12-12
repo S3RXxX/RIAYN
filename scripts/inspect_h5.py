@@ -24,6 +24,8 @@ def main(path: str) -> None:
                 print(f"  {name}/  {dict(obj.attrs)}")
 
         f.visititems(show)
+        # prefer the data matrix, not a gold-distance matrix
+        mats.sort(key=lambda m: (m != "train", "dists" in m or "knns" in m))
         for name in mats[:1]:
             X = np.asarray(f[name][:1000], dtype=np.float32)
             norms = np.linalg.norm(X, axis=1)

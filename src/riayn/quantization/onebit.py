@@ -39,10 +39,11 @@ def coordinate_scale(X: np.ndarray, scale: str | float = "global") -> np.ndarray
     ``"per_dim"`` (std of each dimension, shape (d,)), ``"none"`` (1.0), or a number."""
     if isinstance(scale, (int, float)):
         return float(scale)
+    S = np.asarray(X[:: max(1, X.shape[0] // 20_000)], dtype=np.float32)  # row sample, float32
     if scale == "global":
-        return float(X.std())
+        return float(S.std())
     if scale == "per_dim":
-        return X.std(axis=0).astype(np.float32) + np.float32(1e-12)
+        return S.std(axis=0) + np.float32(1e-12)
     if scale == "none":
         return 1.0
     raise ValueError(f"unknown scale {scale!r}")
@@ -82,7 +83,7 @@ def stochastic_codes(X: np.ndarray, repetitions: int, temperature: float = 1.0,
         rng = np.random.default_rng(children[r])
         for a in range(0, n, chunk):
             b = min(a + chunk, n)
-            p = bit_probability(X[a:b], temperature, scheme, s)
+            p = bit_probability(X[a:b].astype(np.float32), temperature, scheme, s)
             out[r, a:b] = np.packbits(rng.random(p.shape, dtype=np.float32) < p, axis=1)
     return out
 
@@ -100,6 +101,21 @@ def simhash_codes(X: np.ndarray, repetitions: int, bits: int | None = None,
         G = np.random.default_rng(children[r]).standard_normal((d, bits), dtype=np.float32)
         out[r] = np.packbits(X @ G > 0, axis=1)
     return out
+
+
+def as_words(codes: np.ndarray) -> np.ndarray:
+    """Packed codes (n, B) or R sketches (R, n, B) -> (n, W) uint64, with the R
+    sketches joined end to end and zero-padded to whole 64-bit words. The total
+    Hamming distance over all sketches is then
+    ``np.bitwise_count(a ^ b).sum(-1)``. Padding bits are 0 in every code, so
+    they never add to the distance."""
+    if codes.ndim == 3:
+        codes = np.concatenate(list(codes), axis=1)
+    n, B = codes.shape
+    pad = (-B) % 8
+    if pad:
+        codes = np.pad(codes, ((0, 0), (0, pad)))
+    return np.ascontiguousarray(codes).view(np.uint64)
 
 
 def unpack_pm1(codes: np.ndarray, d: int, dtype=np.float32) -> np.ndarray:

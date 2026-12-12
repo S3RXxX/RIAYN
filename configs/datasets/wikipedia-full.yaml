@@ -1,0 +1,16 @@
+# SISAP 2026 Task 1, full Wikipedia dev set (the challenge's Task 1 data).
+# Source: https://huggingface.co/datasets/SISAP-Challenges/SISAP2026 -> wikipedia/benchmark-dev-wikipedia-bge-m3.h5
+#   train          (6350000, 1024) float16, unit-norm (0.9997-1.0003); 13.0 GB as float16
+#   allknn/knns    (6350000, 32) int32, 1-based, self at column 0
+#   allknn/dists   (6350000, 32) float32, 1 - dot, ascending
+#   itest/, otest/ query sets (10000 x 1000 nn), unused by Task 1
+# Load with representation: int8 (streamed rotation + int8, 6.5 GB) and gold_cols: 16.
+name: wikipedia-full
+path: data/raw/benchmark-dev-wikipedia-bge-m3.h5
+data_key: train
+gold_key: allknn/knns
+gold_dists_key: allknn/dists
+gold_dists_kind: one_minus_dot
+k: 15
+metric: dot
+dtype: float16

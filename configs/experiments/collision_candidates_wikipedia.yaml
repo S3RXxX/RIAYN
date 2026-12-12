@@ -1,12 +1,13 @@
-# Same study on the Wikipedia (higher-dimensional) data. A subsample keeps it
-# tractable: its gold standard is recomputed by brute force, O(subsample^2 * d).
-# For the full set, set subsample: null (needs the official gold in the file).
+# Same study on the Wikipedia dev set (200k x 1024, float16, dot product).
+# The full set is used with its official gold (allknn/knns). Tables take
+# T x 200k x 8 bytes (64 tables = ~100 MB). For a quicker pass, set e.g.
+# subsample: 50000; the gold is then recomputed by brute force.
 name: collision_candidates_wikipedia
 seed: 42
 
 dataset:
   config: configs/datasets/wikipedia.yaml
-  subsample: 100000
+  subsample: null
 
 candidates_C: [32, 64, 128]
 

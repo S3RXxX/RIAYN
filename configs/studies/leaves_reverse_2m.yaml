@@ -1,0 +1,10 @@
+# Random-view leaves (leaf_words of 16) and rank-biased reverse sampling (rev_beta)
+- {label: base}
+- {label: lw12, leaf_words: 12}
+- {label: lw8, leaf_words: 8}
+- {label: lw4, leaf_words: 4}
+- {label: rev05, rev_beta: 0.5}
+- {label: rev1, rev_beta: 1.0}
+- {label: rev2, rev_beta: 2.0}
+- {label: lw8_rev1, leaf_words: 8, rev_beta: 1.0}
+- {label: lw8_route64, leaf_words: 8, route_top: 64, route_probe: 4}

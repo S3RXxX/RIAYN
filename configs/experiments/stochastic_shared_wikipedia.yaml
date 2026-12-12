@@ -1,0 +1,55 @@
+# Does stochastic quantization help once the noise is *shared* (random thresholds per sketch and
+# coordinate, the same for all points: an LSH) instead of independent per point?
+# Time to official recall 0.8; rotated int8 data (the representation needed at 6.35M).
+# Reference rows: RIAYN with sign sketches, and the tuned PiPNN-style baseline.
+name: stochastic_shared_wikipedia
+seed: 42
+threads: null
+target_recall: 0.8
+stop_at_target: true
+
+dataset:
+  config: configs/datasets/wikipedia.yaml
+  subsample: null
+  representation: int8
+  gold_cols: 16
+
+defaults:
+  replicas: 1
+  leaf_size: 512
+  min_leaf: 32
+  leader_frac: 0.005
+  max_leaders: 1000
+  fanout: "3,1"
+  assign_temperature: 0.0
+  k_leaf: 32
+  c_leaf: 16
+  pool: 20
+  iterations: 12
+  sample: 8
+  reverse: null
+  delta: 0.001
+  gate_z: 2.0
+  partition: sketch
+  part_tau: 0.0
+  part_shared: false
+  leaf: hamming
+  nnd: gate
+  rank_tau: 0.0
+  rank_R: 1
+  rank_shared: false
+
+methods:
+  - {label: pipnn, partition: float, leaf: gemm, nnd: gemm, k_leaf: 16, sample: 12}
+  - {label: sign}
+  # variety between partitions from shared random thresholds (no fanout) ...
+  - {label: part-shared, fanout: "1", part_shared: true, part_tau: [0.1, 0.25, 0.5], replicas: [2, 3]}
+  # ... vs from independent per-point noise (the earlier, failed version)
+  - {label: part-indep, fanout: "1", part_shared: false, part_tau: [0.1, 0.25], replicas: [2, 3]}
+  # ... vs no noise at all: sign sketch, different random leaders per replica
+  - {label: part-sign, fanout: "1", replicas: [2, 3]}
+  # shared thresholds + smaller fanout
+  - {label: part-shared-f2, fanout: "2,1", part_shared: true, part_tau: [0.1, 0.25], replicas: 2}
+  # ranking (leaf rerank + gate) with R summed shared-threshold sketches: a finer similarity estimate
+  - {label: rank-shared, rank_shared: true, rank_tau: [0.25, 0.5, 1.0], rank_R: [2, 4]}
+  - {label: rank-indep, rank_shared: false, rank_tau: 0.5, rank_R: [2, 4]}

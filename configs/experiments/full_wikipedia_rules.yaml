@@ -1,0 +1,58 @@
+# Fanout schemes on the full Task 1 set (6.35M x 1024): better initial graph -> fewer NN-descent iterations.
+# Partition rules on the full set: shortlist + int8 rescore, margin vs Thompson replication,
+# maddubs int8 dot. v2 best: Hamming "4,2,1" c_leaf 8 pool 20 -> 63.7 s.
+# v2: faster leaf kernel (AVX2 Hamming, half matrix, counting selection), 2026-12-12.
+# v1 best: RIAYN "3,2,1" pool 20 -> 69.6 s; PiPNN-style "3,2,1" pool 16 -> 148.2 s.
+# Reference (run 2): RIAYN "3,1" pool 24 -> 0.8 at 77.9 s; PiPNN-style "3,1" pool 16 -> 185.1 s.
+# Time to official recall 0.8 (stop at the first iteration reaching it; uses the gold, as on dev).
+# Memory: X int8 6.5 GB + sketch 0.8 GB + pool K=16 0.9 GB + samples ~0.9 GB + gold 0.4 GB.
+name: full_wikipedia_rules
+seed: 42
+threads: null
+target_recall: 0.8
+stop_at_target: true
+drop_gold_with_self: true
+
+dataset:
+  config: configs/datasets/wikipedia-full.yaml
+  subsample: null
+  representation: int8
+  gold_cols: 16
+  gold_dists: false
+
+defaults:
+  replicas: 1
+  leaf_size: 512
+  min_leaf: 32
+  leader_frac: 0.005
+  max_leaders: 1000
+  fanout: "3,1"
+  assign_temperature: 0.0
+  k_leaf: 16
+  c_leaf: 16
+  pool: 20
+  iterations: 12
+  sample: 8
+  reverse: null
+  delta: 0.001
+  gate_z: 2.0
+  partition: sketch
+  part_tau: 0.0
+  part_shared: false
+  leaf: hamming
+  nnd: gate
+  rank_tau: 0.0
+  rank_R: 1
+  rank_shared: false
+  shortlist: 10
+  sub_words: 0
+  rep_mode: fixed
+  rep_tau: 0.1
+  rep_draws: 4
+
+methods:
+  - {label: hamming-ref, fanout: "4,2,1", c_leaf: 8}
+  - {label: shortlist, partition: shortlist, fanout: ["3,1", "4,2,1"], c_leaf: [8, 16]}
+  - {label: margin, partition: shortlist, fanout: "5,3,1", rep_mode: margin, rep_tau: [0.075, 0.1]}
+  - {label: thompson, partition: shortlist, fanout: "5,3,1", rep_mode: thompson, rep_tau: 0.05, rep_draws: 4}
+  - {label: thompson-r2, partition: shortlist, replicas: 2, fanout: "5,3,1", rep_mode: thompson, rep_tau: 0.03, rep_draws: 4}

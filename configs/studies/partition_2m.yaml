@@ -1,0 +1,15 @@
+# Leader routing and sampling distributions (base = s421c8). Run: scripts/partition_study.py
+- {label: base}
+- {label: sub4, sub_words: 4}
+- {label: sub8, sub_words: 8}
+- {label: ml300, max_leaders: 300}
+- {label: route32p2, route_top: 32, route_probe: 2}
+- {label: route32p3, route_top: 32, route_probe: 3}
+- {label: route32p5, route_top: 32, route_probe: 5}
+- {label: route64p4, route_top: 64, route_probe: 4}
+- {label: dens05, leader_dist: density, leader_alpha: 0.5}
+- {label: dens1, leader_dist: density, leader_alpha: 1.0}
+- {label: dpow1, leader_dist: dpow, leader_alpha: 1.0}
+- {label: dpow2, leader_dist: dpow, leader_alpha: 2.0}
+- {label: bal2, leader_dist: balanced, leader_alpha: 2.0}
+- {label: bal05, leader_dist: balanced, leader_alpha: 0.5}

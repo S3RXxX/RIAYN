@@ -9,6 +9,7 @@
 
 from riayn.quantization.onebit import (
     SCHEMES,
+    as_words,
     bit_probability,
     coordinate_scale,
     sign_codes,
@@ -17,5 +18,5 @@ from riayn.quantization.onebit import (
     unpack_pm1,
 )
 
-__all__ = ["SCHEMES", "bit_probability", "coordinate_scale", "sign_codes", "simhash_codes",
+__all__ = ["SCHEMES", "as_words", "bit_probability", "coordinate_scale", "sign_codes", "simhash_codes",
            "stochastic_codes", "unpack_pm1"]

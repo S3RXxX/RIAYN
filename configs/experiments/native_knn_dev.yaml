@@ -1,0 +1,49 @@
+# Native C++ pipeline (scripts/run_native_knn.py). Every distance is a dense GEMM:
+#   forest     replicas x overlapping RBC partitions: nl = leader_frac * m random leaders
+#              (at most max_leaders), each point goes to its fanout most similar
+#              leaders (fanout "3,1" = 3 at depth 0, then 1), recursion until
+#              leaf_size, exact kNN in every leaf (k_leaf per point)
+#              assign_temperature tau > 0 samples the fanout leaders from
+#              softmax(sim / tau) (stochastic routing)
+#   nndescent  local joins as GEMMs; sample / reverse = new and old fan-out per point;
+#              stops when fewer than delta * n * pool entries change
+# Measured on 2026-12-12 (i7-13700H, 20 threads): gooaq recall 0.990 in ~0.2 s,
+# Wikipedia 0.957 in ~6 s with fanout "3,1", 2 replicas.
+
+name: native_knn_dev
+seed: 42
+threads: null             # null = all cores
+save_graphs: false
+
+dataset:
+  config: configs/datasets/gooaq-small-dev.yaml
+  subsample: null
+
+defaults:
+  replicas: 2
+  leaf_size: 512
+  min_leaf: 32
+  leader_frac: 0.02
+  max_leaders: 1000
+  fanout: "3,1"
+  assign_temperature: 0.0
+  k_leaf: 32
+  pool: 32
+  iterations: 12          # upper bound
+  sample: 12
+  reverse: 12
+  delta: 0.001
+
+methods:
+  # overlap: more replication at the top level vs more independent partitions
+  - {fanout: ["1", "2,1", "3,1", "4,1", "3,2,1"], replicas: 2}
+  - {fanout: "3,1", replicas: [1, 3]}
+  # leaf size (GEMM size vs number of leaves)
+  - {leaf_size: [256, 1024]}
+  # NN-descent fan-out
+  - {sample: 8, reverse: 8}
+  - {sample: 16, reverse: 16}
+  # stochastic routing (leader similarities are ~0.3-0.8, so tau is in those units)
+  - {assign_temperature: [0.01, 0.03, 0.1]}
+  # looser stopping rule
+  - {delta: 0.005}

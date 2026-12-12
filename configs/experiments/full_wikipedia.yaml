@@ -1,0 +1,49 @@
+# First run on the full Task 1 set (6.35M x 1024), rotated int8 streamed from HDF5.
+# Time to official recall 0.8 (stop at the first iteration reaching it; uses the gold, as on dev).
+# Memory: X int8 6.5 GB + sketch 0.8 GB + pool K=16 0.9 GB + samples ~0.9 GB + gold 0.4 GB.
+name: full_wikipedia
+seed: 42
+threads: null
+target_recall: 0.8
+stop_at_target: true
+drop_gold_with_self: true
+
+dataset:
+  config: configs/datasets/wikipedia-full.yaml
+  subsample: null
+  representation: int8
+  gold_cols: 16
+  gold_dists: false
+
+defaults:
+  replicas: 1
+  leaf_size: 512
+  min_leaf: 32
+  leader_frac: 0.005
+  max_leaders: 1000
+  fanout: "3,1"
+  assign_temperature: 0.0
+  k_leaf: 16
+  c_leaf: 16
+  pool: 16
+  iterations: 12
+  sample: 8
+  reverse: null
+  delta: 0.001
+  gate_z: 2.0
+  partition: sketch
+  part_tau: 0.0
+  part_shared: false
+  leaf: hamming
+  nnd: gate
+  rank_tau: 0.0
+  rank_R: 1
+  rank_shared: false
+
+methods:
+  # run 1 (before the max_leaders fix): riayn pool 16 -> partition 208 s, recall plateau 0.776.
+  - {label: riayn, pool: [16, 24]}
+  - {label: riayn-f321, fanout: "3,2,1"}
+  - {label: riayn-rep2, replicas: 2}
+  - {label: riayn-fs-nnd, nnd: fastscan, pool: 24}
+  - {label: pipnn, partition: float, leaf: gemm, nnd: gemm, sample: 12, pool: [16, 24]}

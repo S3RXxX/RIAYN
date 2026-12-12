@@ -1,0 +1,7 @@
+data
+results
+figures
+notebooks
+cpp/build
+.git
+**/__pycache__

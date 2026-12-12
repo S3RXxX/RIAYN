@@ -1,0 +1,50 @@
+# Task 1 objective: reach recall@15 >= 0.8 as fast as possible (scripts/run_native_knn.py).
+# Every setting stops at the first NN-descent iteration that reaches the target; the
+# reported time includes sketching. Both pipelines are tuned for this target, so the
+# comparison stays fair.
+name: target80_wikipedia
+seed: 42
+threads: null
+save_graphs: false
+target_recall: 0.8
+stop_at_target: true
+
+dataset:
+  config: configs/datasets/wikipedia.yaml
+  subsample: null
+
+defaults:
+  replicas: 1
+  leaf_size: 512
+  min_leaf: 32
+  leader_frac: 0.005
+  max_leaders: 1000
+  fanout: "3,1"
+  assign_temperature: 0.0
+  k_leaf: 32
+  c_leaf: 32
+  pool: 32
+  iterations: 12
+  sample: 8
+  reverse: null          # = sample
+  delta: 0.001
+  gate_z: 2.0
+  partition: sketch
+  part_tau: 0.0
+  leaf: hamming
+  nnd: gate
+  rank_tau: 0.0
+  rank_R: 1
+
+methods:
+  # PiPNN-style baseline, tuned for the target too
+  - {label: pipnn, partition: float, leaf: gemm, nnd: gemm, k_leaf: [16, 32], sample: [6, 8, 12], pool: [20, 32]}
+  # RIAYN: NN-descent breadth x leaf rerank x pool
+  - {label: riayn, sample: [6, 8, 10], c_leaf: [16, 32], pool: [20, 32]}
+  # gate margin
+  - {label: riayn-gate, gate_z: [0.0, 1.0, 3.0]}
+  # leaf size and fanout
+  - {label: riayn-leaf, leaf_size: [256, 1024]}
+  - {label: riayn-fan, fanout: ["2,1", "4,1"]}
+  # stochastic sketches vs sign at this target
+  - {label: riayn-tau, part_tau: [0.1, 0.25], replicas: 1}

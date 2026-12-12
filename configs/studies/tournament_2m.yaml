@@ -1,0 +1,9 @@
+# Circulant random-tournament leaves (leaf_rho) vs full Gram; base repeated first and last (thermal drift)
+- {label: base}
+- {label: t50, leaf_rho: 0.5}
+- {label: t35, leaf_rho: 0.35}
+- {label: t25, leaf_rho: 0.25}
+- {label: t50_c12, leaf_rho: 0.5, c_leaf: 12}
+- {label: t25_c6, leaf_rho: 0.25, c_leaf: 6}
+- {label: t25_l1024, leaf_rho: 0.25, leaf_size: 1024}
+- {label: base_again}

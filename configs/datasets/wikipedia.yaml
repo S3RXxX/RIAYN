@@ -1,12 +1,16 @@
-# SISAP 2026 Task 1 official test set (Wikipedia embeddings).
-# TODO: fill in from the real file. Inspect it with
-#   python scripts/inspect_h5.py data/raw/<file>.h5
-# and copy the keys and k from the task's config.json.
-name: wikipedia
-path: data/raw/TODO.h5
-data_key: train                # TODO check
-gold_key: allknn/knns          # TODO check (1-based ids expected, self first)
-gold_dists_key: allknn/dists   # TODO check
-k: 15                          # TODO check
-metric: ip                     # TODO check vectors are unit-norm
-dtype: float16                 # in-memory storage; computations are float32
+# SISAP 2026 Task 1, Wikipedia (BGE-M3 embeddings), dev "small" version.
+# Source: benchmark-dev-wikipedia-bge-m3-small.h5 + config-benchmark-dev-wikipedia-bge-m3-small.json
+#   train          (200000, 1024) float16, rows unit-norm up to float16 rounding (0.9997-1.0003)
+#   allknn/knns    (200000, 32) int32, 1-based, self at column 0
+#   allknn/dists   (200000, 32) float32, DISTANCES = 1 - dot, ascending (unlike gooaq,
+#                  which stores similarities); converted to similarities when loaded
+#   itest/, otest/ query sets (10000 queries, 1000 nn) are not used by Task 1
+name: wikipedia-small-dev
+path: data/raw/benchmark-dev-wikipedia-bge-m3-small.h5
+data_key: train
+gold_key: allknn/knns
+gold_dists_key: allknn/dists
+gold_dists_kind: one_minus_dot   # similarity = 1 - stored value
+k: 15
+metric: dot                      # dot product, higher is closer
+dtype: float16                   # same as the file; computations are float32

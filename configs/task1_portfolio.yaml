@@ -1,0 +1,39 @@
+# RIAYN Task 1 portfolio: one index (int8 rotated codes + sign sketch + Monte Carlo sample), several
+# graph settings, one result file each (like the winner's 14-config portfolio). Each setting stops
+# by itself when the sample recall estimate minus 1 se reaches 0.8 (no ground truth).
+sample_m: 300
+sample_prefilter: 2000   # exact products only within the Hamming radius of the 2000 closest (agreement 0.9993 at 2M)
+rotation_rounds: 1       # exact int8 kNN recall 0.9918 (1 round) vs 0.9920 (3 rounds)
+sample_z: 1.645    # stratified estimator; ~3% premature-stop risk (scripts/stop_rule_study.py)
+settings:
+  - {label: s421c8, fanout: "4,2,1", c_leaf: 8, shortlist: 10, leaf_size: 512, min_leaf: 32, leader_frac: 0.005,
+     max_leaders: 1000, k_leaf: 16, sample: 8, gate_z: 2.0, pool: 20, chunks: 8, iterations: 12}
+  - {label: s321c8, fanout: "3,2,1", c_leaf: 8, shortlist: 10, leaf_size: 512, min_leaf: 32, leader_frac: 0.005,
+     max_leaders: 1000, k_leaf: 16, sample: 8, gate_z: 2.0, pool: 20, chunks: 8, iterations: 12}
+  - {label: s31c16, fanout: "3,1", c_leaf: 16, shortlist: 10, leaf_size: 512, min_leaf: 32, leader_frac: 0.005,
+     max_leaders: 1000, k_leaf: 16, sample: 8, gate_z: 2.0, pool: 20, chunks: 8, iterations: 12}
+
+  # leaderboard protocol (fixed iterations; the evaluator picks the fastest with recall >= 0.8)
+  - {label: f421_2p25, fanout: "4,2,1", c_leaf: 8, shortlist: 10, leaf_size: 512, min_leaf: 32, leader_frac: 0.005,
+     max_leaders: 1000, k_leaf: 16, sample: 8, gate_z: 2.0, pool: 20, chunks: 8, iterations: 12, steps: 2.25}
+  - {label: f421_2p5, fanout: "4,2,1", c_leaf: 8, shortlist: 10, leaf_size: 512, min_leaf: 32, leader_frac: 0.005,
+     max_leaders: 1000, k_leaf: 16, sample: 8, gate_z: 2.0, pool: 20, chunks: 8, iterations: 12, steps: 2.5}
+  - {label: f421_2p75, fanout: "4,2,1", c_leaf: 8, shortlist: 10, leaf_size: 512, min_leaf: 32, leader_frac: 0.005,
+     max_leaders: 1000, k_leaf: 16, sample: 8, gate_z: 2.0, pool: 20, chunks: 8, iterations: 12, steps: 2.75}
+  - {label: f421_3p0, fanout: "4,2,1", c_leaf: 8, shortlist: 10, leaf_size: 512, min_leaf: 32, leader_frac: 0.005,
+     max_leaders: 1000, k_leaf: 16, sample: 8, gate_z: 2.0, pool: 20, chunks: 8, iterations: 12, steps: 3.0}
+  - {label: f321_3p0, fanout: "3,2,1", c_leaf: 8, shortlist: 10, leaf_size: 512, min_leaf: 32, leader_frac: 0.005,
+     max_leaders: 1000, k_leaf: 16, sample: 8, gate_z: 2.0, pool: 20, chunks: 8, iterations: 12, steps: 3.0}
+  - {label: f321_3p25, fanout: "3,2,1", c_leaf: 8, shortlist: 10, leaf_size: 512, min_leaf: 32, leader_frac: 0.005,
+     max_leaders: 1000, k_leaf: 16, sample: 8, gate_z: 2.0, pool: 20, chunks: 8, iterations: 12, steps: 3.25}
+  - {label: f321_3p5, fanout: "3,2,1", c_leaf: 8, shortlist: 10, leaf_size: 512, min_leaf: 32, leader_frac: 0.005,
+     max_leaders: 1000, k_leaf: 16, sample: 8, gate_z: 2.0, pool: 20, chunks: 8, iterations: 12, steps: 3.5}
+  # Monte Carlo scheduler: small random tree, then more trees or NN-descent by measured recall gain per second
+  - {label: mc_31_21, fanout: "3,1", tree_fanout: "2,1", schedule: true, c_leaf: 8, shortlist: 10, leaf_size: 512, min_leaf: 32,
+     leader_frac: 0.005, max_leaders: 1000, k_leaf: 16, sample: 8, gate_z: 2.0, pool: 20, chunks: 8, iterations: 12}
+  - {label: mc_321_21, fanout: "3,2,1", tree_fanout: "2,1", schedule: true, c_leaf: 8, shortlist: 10, leaf_size: 512, min_leaf: 32,
+     leader_frac: 0.005, max_leaders: 1000, k_leaf: 16, sample: 8, gate_z: 2.0, pool: 20, chunks: 8, iterations: 12}
+  - {label: mc_21_21, fanout: "2,1", tree_fanout: "2,1", schedule: true, c_leaf: 8, shortlist: 10, leaf_size: 512, min_leaf: 32,
+     leader_frac: 0.005, max_leaders: 1000, k_leaf: 16, sample: 8, gate_z: 2.0, pool: 20, chunks: 8, iterations: 12}
+  - {label: mc_321_31, fanout: "3,2,1", tree_fanout: "3,1", schedule: true, c_leaf: 8, shortlist: 10, leaf_size: 512, min_leaf: 32,
+     leader_frac: 0.005, max_leaders: 1000, k_leaf: 16, sample: 8, gate_z: 2.0, pool: 20, chunks: 8, iterations: 12}

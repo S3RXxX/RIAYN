@@ -1,0 +1,53 @@
+# Partition variants (200k dev, int8, official recall, stop at 0.8):
+#   shortlist: Hamming shortlist of leaders + exact int8 rescore (winner trick)
+#   rep_mode:  fixed fanout | margin (winner) | thompson (RIAYN: Gumbel-perturbed draws, copies where
+#              the assignment is uncertain, random per replica)
+#   sub_words: shortlist on a random subset of the 16 code words, drawn per node (random 1-bit sub-sketch)
+name: partition_rules_dev_rep2
+seed: 42
+threads: null
+target_recall: 0.8
+stop_at_target: true
+
+dataset:
+  config: configs/datasets/wikipedia.yaml
+  subsample: null
+  representation: int8
+  gold_cols: 16
+
+defaults:
+  replicas: 1
+  leaf_size: 512
+  min_leaf: 32
+  leader_frac: 0.005
+  max_leaders: 1000
+  fanout: "3,1"
+  assign_temperature: 0.0
+  k_leaf: 32
+  c_leaf: 16
+  pool: 20
+  iterations: 12
+  sample: 8
+  reverse: null
+  delta: 0.001
+  gate_z: 2.0
+  partition: sketch
+  part_tau: 0.0
+  part_shared: false
+  leaf: hamming
+  nnd: gate
+  rank_tau: 0.0
+  rank_R: 1
+  rank_shared: false
+  shortlist: 10
+  sub_words: 0
+  rep_mode: fixed
+  rep_tau: 0.1
+  rep_draws: 4
+
+methods:
+  # 2 replicas: Thompson gives different random copies per replica, margin the same copies (only leaders differ)
+  - {label: fixed-r2, partition: shortlist, replicas: 2, fanout: ["2,1", "3,1"]}
+  - {label: margin-r2, partition: shortlist, replicas: 2, fanout: "5,3,1", rep_mode: margin, rep_tau: [0.03, 0.05]}
+  - {label: thompson-r2, partition: shortlist, replicas: 2, fanout: "5,3,1", rep_mode: thompson, rep_tau: [0.03, 0.05], rep_draws: [2, 4]}
+  - {label: margin-r1, partition: shortlist, fanout: "5,3,1", rep_mode: margin, rep_tau: 0.075}

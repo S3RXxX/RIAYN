@@ -1,3 +1,6 @@
+
+*.h5
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -243,3 +246,6 @@ docs/report/*.out
 docs/report/*.bbl
 docs/report/*.blg
 docs/report/*.synctex.gz
+
+# Native build output
+cpp/build/

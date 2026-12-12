@@ -34,10 +34,18 @@ def recall_at_k(pred: np.ndarray, gold: np.ndarray, k: int, exclude_self: bool =
     return float(recall_per_point(pred, gold, k, exclude_self).mean())
 
 
-def _drop_self(ids: np.ndarray, k: int) -> np.ndarray:
-    """Remove row i's own id from row i, keeping order. Returns (n, k), padded with -1."""
+def drop_self(ids: np.ndarray, k: int, block: int = 262144) -> np.ndarray:
+    """``_drop_self`` in row blocks (bounded temporary memory at millions of rows), int32 out."""
+    out = np.empty((ids.shape[0], k), np.int32)
+    for a in range(0, ids.shape[0], block):
+        out[a:a + block] = _drop_self(ids[a:a + block], k, offset=a)
+    return out
+
+
+def _drop_self(ids: np.ndarray, k: int, offset: int = 0) -> np.ndarray:
+    """Remove row i's own id (offset + i) from row i, keeping order. Returns (n, k), padded with -1."""
     n = ids.shape[0]
-    is_self = ids == np.arange(n)[:, None]
+    is_self = ids == (offset + np.arange(n))[:, None]
     # stable sort pushes the (at most one) self entry to the end of each row
     order = np.argsort(is_self, axis=1, kind="stable")
     out = np.take_along_axis(np.where(is_self, -1, ids), order, axis=1)[:, :k]

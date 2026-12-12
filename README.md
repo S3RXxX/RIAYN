@@ -23,7 +23,9 @@ RIAYN/
 │   ├── raw/               # challenge HDF5 files as downloaded
 │   ├── gold/              # gold-standard kNN graphs
 │   └── processed/         # subsamples, cached sketches (regenerable)
-├── src/riayn/             # the Python package
+├── cpp/                   # native core (C++17, AVX2/FMA, OpenMP), loaded via ctypes
+│   └── src/               # gemm.hpp, forest.hpp, nndescent.hpp, pool.hpp, riayn_core.cpp
+├── src/riayn/             # the Python package (native.py = bindings)
 │   ├── data/              # dataset loading, subsampling, normalisation
 │   ├── quantization/      # sign and stochastic 1-bit quantizers
 │   ├── candidates/        # sketch collisions -> candidate neighbour lists
@@ -54,8 +56,13 @@ RIAYN/
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
+cmake -S cpp -B cpp/build            # MSVC 2022 / GCC / Clang, needs OpenMP
+cmake --build cpp/build --config Release
 pytest
 ```
+
+The native library ends up in `cpp/build/lib/` (override with the `RIAYN_CORE` env var).
+Native tests are skipped if it is not built.
 
 ## Conventions
 
@@ -70,10 +77,13 @@ pytest
 |--------|------------------|
 | `scripts/run_sanity_quantization.py` | Hamming kNN over sign / stochastic / SimHash sketches: raw recall, and recall after exact reranking of the top-C candidates (brute force, O(n²): small data only) |
 | `scripts/run_collision_candidates.py` | Collision counting over T random key tables (sign / stochastic, coordinates / projections, fixed / random positions): candidate recall vs T, window and C |
+| `scripts/run_knn_graph.py` | **Full pipeline**: stochastic partition forest → NN-descent with 1-bit Hamming prefilter → challenge-format graph; recall vs time per tree / iteration |
+| `scripts/run_native_knn.py` | **Main experiments, native C++**: RIAYN (stochastic 1-bit sketches: Hamming-space partitions, Hamming-ranked leaves, Hamming-gated NN-descent) vs the PiPNN-style baseline, stage by stage. Configs `compare_riayn_pipnn_*.yaml`; method in `docs/notes/riayn_method.md`, plan in `docs/notes/roadmap.md` |
+| `scripts/profile_pipeline.py` | cProfile of the Python pipeline stages |
 | `scripts/inspect_h5.py` | Layout, norms and id convention of a new HDF5 file |
 
 Datasets: `configs/datasets/gooaq-small-dev.yaml` (10k × 384 dev set) and
-`configs/datasets/wikipedia.yaml` (official test set, higher-dimensional; template to fill in).
+`configs/datasets/wikipedia.yaml` (Wikipedia dev set, 200k × 1024 float16, gold distances stored as 1 − dot).
 
 ## Workflow
 
