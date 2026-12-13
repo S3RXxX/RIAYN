@@ -1,5 +1,6 @@
 \section{Future work}\label{sec:future}
 
+\paragraph{RIAYN (\cref{part:riayn}).}
 \begin{itemize}[leftmargin=*]
   \item Port the Monte Carlo stopping rule to the winner's PiPNN engine~\cite{rubel2026task1} and measure the time
         saved against its 14-configuration portfolio.
@@ -8,6 +9,13 @@
         a two-stage int4/int8 product.
   \item Use sequential testing, for example an always-valid confidence sequence~\cite{howard2021confseq}, so that
         checking after every chunk does not inflate the risk of stopping early.
-  \item Connect with the other two parts of the project: test whether the stopping rule can certify the recall
-        of beam-search indexes (part~1), and compare it with SOLO's computed recall~\cite{chavez2026solo} (part~2).
+\end{itemize}
+
+\paragraph{Across parts.}
+\begin{itemize}[leftmargin=*]
+  \item Add a beam-polish phase to RIAYN (\cref{sec:p1-construct}). The stopping rule would choose between more
+        NN-descent and gated beam rounds as their marginal gain per second changes, aiming at targets above 0.85
+        that NN-descent alone does not reach.
+  \item Use the stopping rule's sample to certify the recall of beam-search indexes (\cref{part:beam}), and
+        compare it with SOLO's computed recall~\cite{chavez2026solo} (\cref{part:chavez}).
 \end{itemize}

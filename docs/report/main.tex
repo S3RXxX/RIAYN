@@ -1,4 +1,5 @@
-% RIAYN report: main file. Each main section lives in sections/*.tex.
+% RIAYN project report: main file. Shared sections are in sections/*.tex; each part has its own folder
+% (sections/riayn, sections/beam, sections/chavez). The part order is free: parts refer to each other by label.
 % Build: latexmk -pdf main.tex   (or: pdflatex main && bibtex main && pdflatex main && pdflatex main)
 \documentclass[11pt,a4paper]{article}
 
@@ -14,6 +15,8 @@
 \usepackage{siunitx}
 \usepackage{enumitem}
 \usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{xurl}   % lets \repo paths break at any character
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[hidelinks]{hyperref}
 \usepackage[capitalise,noabbrev]{cleveref}
@@ -21,27 +24,53 @@
 \graphicspath{{figures/}}
 \sisetup{group-separator={,},group-minimum-digits=4}
 
-% Repository paths, typeset in monospace.
-\newcommand{\repo}[1]{\texttt{\detokenize{#1}}}
+% Repository paths, typeset in monospace; they may break across lines (xurl), never hyphenated.
+\newcommand{\repo}[1]{\nolinkurl{#1}}
 % Pointer to a section of docs/notes/research_log.md.
 \newcommand{\logref}[1]{log~(#1)}
 
 \title{Random Is All You Need?\\[0.3em]
-  \large Stochastic 1-bit $k$NN-graph construction with a Monte Carlo stopping rule}
-\author{RIAYN project, part 3 of 3}
-\date{Draft, 12 December 2026}
+  \large Randomness in $k$NN-graph construction and search:\\
+  a stochastic 1-bit builder, beam search, and Ch\'avez's indexes}
+\author{RIAYN project}
+\date{Draft, 13 December 2026}
 
 \begin{document}
 \maketitle
 
 \input{sections/00_abstract}
+\setcounter{tocdepth}{2}   % parts, sections and subsections
+\tableofcontents
+\clearpage
+
+% ---- Common to the three parts ------------------------------------------------
 \input{sections/01_introduction}
-\input{sections/02_related_work}
-\input{sections/03_method}
-\input{sections/04_setup}
-\input{sections/05_results}
-\input{sections/06_discussion}
-\input{sections/07_future_work}
+\input{sections/02_setup}
+
+% ---- Part I: RIAYN (project part 3, the main coding goal) ---------------------
+\clearpage
+\part{RIAYN: stochastic 1-bit \texorpdfstring{$k$NN}{kNN}-graph construction}\label{part:riayn}
+\input{sections/riayn/related_work}
+\input{sections/riayn/method}
+\input{sections/riayn/setup}
+\input{sections/riayn/results}
+\input{sections/riayn/discussion}
+
+% ---- Part II: beam search (project part 1) ------------------------------------
+\clearpage
+\part{Beam search: state of the art and benchmark}\label{part:beam}
+\input{sections/beam/beam_search}
+
+% ---- Part III: Chavez's indexes (project part 2) ------------------------------
+\clearpage
+\part{Ch\'avez's indexes: new dogs for old tricks}\label{part:chavez}
+\input{sections/chavez/chavez}
+
+% ---- Common closing ------------------------------------------------------------
+\clearpage
+\part*{Synthesis}\addcontentsline{toc}{part}{Synthesis}
+\input{sections/90_synthesis}
+\input{sections/91_future_work}
 
 \bibliographystyle{plainnat}
 \bibliography{references}

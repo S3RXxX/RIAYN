@@ -1,0 +1,5 @@
+dataset,graph,params,threads,build_s,avg_degree_layer0,max_level,peak_gb,note
+dev200k,hnsw,M=16 efc=200 (R0=32),8,25.38,23.20,4,0.93,hnswlib float16 IP space
+dev200k,vamana,R=32 L=64 alpha=1.2 two passes,8,40.41,31.86,0,0.45,own implementation
+wiki2m,hnsw,M=16 efc=200 (R0=32),8,413.85,22.98,5,5.12,"hnswlib; streamed in 100k-row chunks; run concurrently with short 200k smoke tests (time slightly inflated)"
+wiki2m,vamana,R=32 L=64 alpha=1.2 two passes,8,579.37,31.62,0,4.41,own implementation; added 2026-12-13

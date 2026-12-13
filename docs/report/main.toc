@@ -1,0 +1,61 @@
+\contentsline {section}{\numberline {1}Introduction}{3}{section.1}%
+\contentsline {paragraph}{The three parts.}{3}{section*.2}%
+\contentsline {paragraph}{Contributions.}{3}{section*.3}%
+\contentsline {section}{\numberline {2}Common setup}{4}{section.2}%
+\contentsline {paragraph}{Data.}{4}{section*.4}%
+\contentsline {paragraph}{Recall.}{4}{section*.5}%
+\contentsline {paragraph}{Hardware.}{4}{section*.6}%
+\contentsline {paragraph}{Time.}{4}{section*.7}%
+\contentsline {part}{I\hspace {1em}RIAYN: stochastic 1-bit $k$NN-graph construction}{5}{part.1}%
+\contentsline {section}{\numberline {3}Related work}{5}{section.3}%
+\contentsline {paragraph}{Partition-based graph construction.}{5}{section*.8}%
+\contentsline {paragraph}{Random trees followed by neighbour exploration.}{5}{section*.9}%
+\contentsline {paragraph}{NN-descent.}{5}{section*.10}%
+\contentsline {paragraph}{Binary codes and quantization.}{5}{section*.11}%
+\contentsline {paragraph}{Estimating recall without ground truth.}{5}{section*.12}%
+\contentsline {paragraph}{Memory layout.}{5}{section*.13}%
+\contentsline {section}{\numberline {4}Method}{6}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Representation}{6}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Random leader forest}{6}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Leaves}{6}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}Gated, chunked NN-descent}{6}{subsection.4.4}%
+\contentsline {subsection}{\numberline {4.5}Monte Carlo stopping rule}{6}{subsection.4.5}%
+\contentsline {section}{\numberline {5}Comparison protocol}{7}{section.5}%
+\contentsline {paragraph}{Protocol.}{7}{section*.14}%
+\contentsline {paragraph}{Caveats.}{7}{section*.15}%
+\contentsline {section}{\numberline {6}Results}{7}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Same-machine comparison}{7}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}The stopping rule}{8}{subsection.6.2}%
+\contentsline {subsection}{\numberline {6.3}Where randomness helps}{8}{subsection.6.3}%
+\contentsline {subsection}{\numberline {6.4}Full data set}{9}{subsection.6.4}%
+\contentsline {section}{\numberline {7}Discussion}{9}{section.7}%
+\contentsline {paragraph}{Why noise in codes and decisions hurts.}{9}{section*.16}%
+\contentsline {paragraph}{Why sampling for estimation helps.}{9}{section*.17}%
+\contentsline {paragraph}{Limitations.}{10}{section*.18}%
+\contentsline {part}{II\hspace {1em}Beam search: state of the art and benchmark}{12}{part.2}%
+\contentsline {section}{\numberline {8}State of the art}{12}{section.8}%
+\contentsline {subsection}{\numberline {8.1}Beam search in general}{12}{subsection.8.1}%
+\contentsline {subsection}{\numberline {8.2}Beam search on proximity graphs}{12}{subsection.8.2}%
+\contentsline {paragraph}{Strategies that change the search.}{13}{section*.19}%
+\contentsline {paragraph}{Beam search inside construction.}{13}{section*.20}%
+\contentsline {section}{\numberline {9}Benchmark setup}{13}{section.9}%
+\contentsline {section}{\numberline {10}Search strategies on a fixed graph}{14}{section.10}%
+\contentsline {section}{\numberline {11}Stochastic beam search}{15}{section.11}%
+\contentsline {section}{\numberline {12}Beam search for building the Task~1 graph}{16}{section.12}%
+\contentsline {paragraph}{Stochastic beams in construction.}{16}{section*.21}%
+\contentsline {section}{\numberline {13}Personal note: improvement over the SISAP'26 prototype}{17}{section.13}%
+\contentsline {section}{\numberline {14}What transfers to RIAYN and Task~1}{18}{section.14}%
+\contentsline {part}{III\hspace {1em}Ch\'avez's indexes: new dogs for old tricks}{19}{part.3}%
+\contentsline {section}{\numberline {15}Scope (in progress)}{19}{section.15}%
+\contentsline {part}{Synthesis}{20}{part*.22}%
+\contentsline {section}{\numberline {16}What the parts say together}{20}{section.16}%
+\contentsline {paragraph}{Where randomness helps.}{20}{section*.23}%
+\contentsline {paragraph}{Cheap first, then exact.}{20}{section*.24}%
+\contentsline {paragraph}{Search-free first, search last.}{20}{section*.25}%
+\contentsline {section}{\numberline {17}Future work}{20}{section.17}%
+\contentsline {paragraph}{RIAYN (\cref {part:riayn}).}{20}{section*.26}%
+\contentsline {paragraph}{Across parts.}{20}{section*.27}%
+\contentsline {section}{\numberline {A}Reproducibility}{25}{appendix.A}%
+\contentsline {paragraph}{\Cref {part:riayn} (RIAYN).}{25}{section*.29}%
+\contentsline {paragraph}{\Cref {part:beam} (beam search).}{25}{section*.30}%
+\contentsline {paragraph}{\Cref {part:chavez} (Ch\'avez's indexes).}{25}{section*.31}%

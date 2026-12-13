@@ -9,27 +9,44 @@ The winning entry~\cite{rubel2026task1} is a tuned engine based on PiPNN~\cite{r
 ParlayANN~\cite{manohar2024parlayann}. It submits a portfolio of 14 configurations, and the evaluator keeps the
 fastest one that passes. The second-place entry, ``plain local search'' (PLS)~\cite{pls2026task1}, uses 1-bit
 vantage-point initialisation, Hamming neighbour-of-neighbour refinement, and int8/fp16 re-ranking. Our own
-challenge submission was also PiPNN-based and placed poorly. That result motivated this work.
+challenge submission was also PiPNN-based, with a beam search at its core, and placed poorly. That result
+motivated this work.
 
-This report asks a different question: \textbf{can randomness be the organising principle?} That means random
-quantization, random selection, random sampling and Monte Carlo estimation, rather than more engineering of a
-deterministic pipeline. We also impose a practical constraint: everything must run on a 16\,GB laptop, using at
-most 12--14\,GB.
+The project asks one question from three directions: \textbf{can randomness be the organising principle?} That
+means random quantization, random selection, random sampling and Monte Carlo estimation, rather than more
+engineering of a deterministic pipeline. Everything must run on a 16\,GB laptop, using at most 12--14\,GB.
 
-\paragraph{Scope.} The RIAYN project has three parts: (1)~a state-of-the-art review and benchmark of beam-search
-strategies for graph-based search; (2)~a study of Edgar Ch\'avez's recent indexes~\cite{chavez2026talk}; and
-(3)~a $k$NN-graph builder based on stochastic 1-bit quantization. This report covers part~3.
+\paragraph{The three parts.}
+\begin{itemize}[leftmargin=*]
+  \item \Cref{part:riayn}, \emph{RIAYN}, is the main coding goal: a $k$NN-graph builder based on stochastic
+        1-bit quantization, with a Monte Carlo rule that decides when to stop.
+  \item \Cref{part:beam}, \emph{beam search}, reviews the state of the art of beam search, in general and on
+        proximity graphs, and benchmarks its strategies on our data. It also asks whether beam search can help
+        to build the Task~1 graph, and measures how far the new code has moved past our challenge submission.
+  \item \Cref{part:chavez}, \emph{Ch\'avez's indexes}, studies four recent indexes by Edgar
+        Ch\'avez~\cite{chavez2026talk} (GRAFT, Dense, MISI and SOLO) and the older ideas each revives, and
+        relates them to the other two parts.
+\end{itemize}
+The parts share the data, the hardware and the way recall and time are measured (\cref{sec:setup}). Each part
+refers to the others by label, so they can be read in any order. \Cref{sec:synthesis} draws the common
+conclusions.
 
 \paragraph{Contributions.}
 \begin{enumerate}[leftmargin=*]
-  \item A complete 1-bit/int8 pipeline (C++/AVX2 core, Python driver). On the same machine it matches the
-        Task~1 winner's submitted configuration, at a fraction of the second-place time (\cref{sec:res-compare}).
-  \item A \textbf{Monte Carlo stopping rule} with post-stratification that makes the run self-terminating at a
-        controlled risk: 2.8\% of runs stop below 0.8, and the estimate is unbiased at 2M points
-        (\cref{sec:stop-rule,sec:res-stop}). Neither top entry has an equivalent: both rely on a portfolio scored
-        against ground truth.
-  \item A \textbf{map of where randomness pays} in $k$NN-graph construction. About twenty stochastic mechanisms
-        are each measured against their deterministic counterpart using the honest stopping rule
-        (\cref{sec:res-random}). Most results are negative, and they are negative for one consistent reason.
-  \item A same-machine comparison protocol and harness for Task~1 entries (\cref{sec:setup}).
+  \item (\Cref{part:riayn}.) A complete 1-bit/int8 pipeline (C++/AVX2 core, Python driver). On the same machine
+        it matches the Task~1 winner's submitted configuration, at a fraction of the second-place time
+        (\cref{sec:res-compare}).
+  \item (\Cref{part:riayn}.) A \textbf{Monte Carlo stopping rule} with post-stratification that makes the run
+        self-terminating at a controlled risk: 2.8\% of runs stop below 0.8, and the estimate is unbiased at 2M
+        points (\cref{sec:stop-rule,sec:res-stop}). Neither top entry has an equivalent: both rely on a portfolio
+        scored against ground truth.
+  \item (\Cref{part:riayn}.) A \textbf{map of where randomness pays} in $k$NN-graph construction. About twenty
+        stochastic mechanisms are each measured against their deterministic counterpart using the honest stopping
+        rule (\cref{sec:res-random}). Most results are negative, and they are negative for one consistent reason.
+  \item (\Cref{part:riayn}.) A same-machine comparison protocol and harness for Task~1 entries
+        (\cref{sec:riayn-setup}).
+  \item (\Cref{part:beam}.) A survey and benchmark of beam-search strategies on fixed graphs, stochastic beams
+        included, and a test of beam search as a construction step for Task~1. RIAYN's cheap-first cascade is also
+        the fastest search strategy, and a beam polish after RIAYN's stop is the only way we found past
+        NN-descent's recall ceiling.
 \end{enumerate}

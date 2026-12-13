@@ -1,0 +1,5 @@
+dataset,stage,steps,cum_s,index_s,sample_est,sample_se
+wiki2m,forest,0.0,12.884,2.555,0.4182,0.0089
+wiki2m,it1,1.0,15.464,2.555,0.5823,0.0099
+wiki2m,it2,2.0,20.699,2.555,0.717,0.0096
+wiki2m,stop,3.875,26.7,2.555,0.8143,0.0084

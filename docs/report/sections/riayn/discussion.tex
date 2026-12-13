@@ -4,7 +4,8 @@
 A stochastic quantizer~\cite{gray1993dither} or a randomized assignment is unbiased. But ranking, which is all a
 $k$NN graph needs, is hurt by variance, not by bias. The deterministic Hamming gate of \cref{eq:gate} already
 approximates the optimal rule ``compute the product if $P(\text{improve}) > c$'', so randomizing it only adds
-variance.
+variance. \Cref{part:beam} finds the same for search (\cref{sec:p1-stoch}): Gumbel retention and edge dropout always lose
+to the deterministic beam, and a random expansion order is at best neutral.
 
 \paragraph{Why sampling for estimation helps.}
 The question ``is the graph good enough yet?'' asks about a population mean, and a few hundred random points

@@ -29,9 +29,10 @@ The project has three parts:
 - **Citations.** Every citation must be checked against Crossref, the arXiv API, DBLP or the source itself before
   it goes in. Add it to `docs/report/references.bib` with a comment wherever metadata sources disagree. The papers
   listed below as "candidates" have **not** been verified yet.
-- **Report.** Write the part as `docs/report/sections/partN_*.tex`, in the style of the existing sections (short
-  paragraphs, every number traceable to a results file or a notes section). Add one `\input` line to
-  `docs/report/main.tex` and mention it to the user.
+- **Report.** The report is one document in three parts (I RIAYN, II beam search, III Chávez); see
+  `docs/report/README.md`. Write the part in its folder (`docs/report/sections/chavez/`), in the style of the
+  existing sections (short paragraphs, every number traceable to a results file or a notes section). Its
+  `\part` heading and `\input` are already in `main.tex`. Refer to other parts by label, never by number.
 - **Link to part 3.** Read `docs/paper/riayn_writeup.md` first. Each part should say what it means for RIAYN and
   for Task 1.
 
@@ -75,7 +76,7 @@ reordering (already in `references.bib`), the ann-benchmarks methodology (Aumül
 **Deliverables**
 - `docs/related_work/beam_search.md` (survey notes).
 - `scripts/beam/` (bench runner and configs) and `results/beam/*.csv`.
-- `docs/report/sections/part1_beam_search.tex` plus verified bib entries.
+- `docs/report/sections/beam/beam_search.tex` (now Part II of the report) plus verified bib entries.
 
 **Done when** the survey covers the strategies above with verified citations; at least four search strategies
 are benchmarked on a fixed graph at 200k and 2M; and the section states what transfers to RIAYN or Task 1, or
@@ -119,7 +120,7 @@ recent indexes and the older ideas each is built on. Code and papers, all checke
 **Deliverables**
 - `docs/related_work/chavez_new_dogs.md` (notes per index, with the corrected URL).
 - `scripts/chavez/` and `results/chavez/*.csv`.
-- `docs/report/sections/part2_chavez.tex` plus verified bib entries for the "old tricks".
+- `docs/report/sections/chavez/chavez.tex` (Part III of the report; it replaces the placeholder there, and refers to the other parts by `\cref{part:riayn}`, `\cref{part:beam}`) plus verified bib entries for the "old tricks", added to `docs/report/references.bib`. Fill in the TODO in `sections/90_synthesis.tex`.
 
 **Done when** all four indexes are summarized from their papers, not from the talk alone; Dense is measured on
 the harness, or the reason it cannot be is documented; and the SOLO-vs-stopping-rule question has a written

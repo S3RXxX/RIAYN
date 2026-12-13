@@ -1,20 +1,25 @@
 \begin{abstract}
-We study how far randomness can carry an all-$k$NN-graph builder for Task~1 of the SISAP~2026 Indexing
-Challenge~\cite{sisap2026}: the 15-NN graph, by dot product, of 6.35M Wikipedia BGE-M3
-embeddings~\cite{chen2024m3} (1024 dimensions), ranked by time to recall@15~$\geq 0.8$.
-RIAYN stores rotated int8 codes plus a 1-bit sign sketch. It builds a starting graph from random leader trees
-ranked in Hamming space, then refines it with Hamming-gated NN-descent~\cite{dong2011nndescent} run in random
-chunks. Its main new piece is a \emph{Monte Carlo stopping rule}. The exact neighbours of 300 random points are
-computed once. After every chunk the graph's recall is estimated on them, post-stratified on a covariate every
-point already carries. The run stops when the lower confidence bound passes 0.8. No ground truth and no portfolio
-of pre-tuned settings is needed.
+This report asks how far randomness can carry approximate nearest-neighbour methods, using Task~1 of the
+SISAP~2026 Indexing Challenge~\cite{sisap2026} as the test bed: the 15-NN graph, by dot product, of 6.35M
+Wikipedia BGE-M3 embeddings~\cite{chen2024m3} (1024 dimensions), ranked by time to recall@15~$\geq 0.8$. It has
+three parts.
 
-We compared RIAYN with the top two Task~1 entries, both built from source, on the same machine. The setting was a
-2M-point random subset with 8 CPUs, timed from load to exit. Self-stopping RIAYN ran in \SI{27.3}{s}; the winner's
-submitted configuration took \SI{27.0}{s} and second place \SI{76.7}{s}. When both were tuned on the subset, the
-winner was about 7\% faster (\SI{23.5}{s} vs \SI{25.5}{s}).
+\textbf{Part~I (RIAYN)} is a $k$NN-graph builder. It stores rotated int8 codes plus a 1-bit sign sketch, builds
+a starting graph from random leader trees ranked in Hamming space, and refines it with Hamming-gated
+NN-descent~\cite{dong2011nndescent} run in random chunks. A \emph{Monte Carlo stopping rule} estimates the graph's
+recall after every chunk on 300 random points, post-stratified on a covariate every point already carries, and
+stops when the lower confidence bound passes 0.8. No ground truth and no portfolio of pre-tuned settings is
+needed. On a 2M-point subset with 8 CPUs, on the same machine, self-stopping RIAYN ran in \SI{27.3}{s}, against
+\SI{27.0}{s} for the winning entry's submitted configuration and \SI{76.7}{s} for second place. A study of about
+twenty stochastic mechanisms shows that randomness helps as \emph{variety} (random leaders) and as
+\emph{sampling for estimation} (the stopping rule), and not as \emph{noise} in codes or decisions.
 
-We also report a systematic study of where randomness helps. It helps as \emph{variety} (random leaders) and as
-\emph{sampling for estimation} (the stopping rule). It does not help as \emph{noise} added to codes, assignments
-or decisions. At the 0.8 operating point the time-to-target frontier is flat across 27 forest variants.
+\textbf{Part~II (beam search)} surveys beam search and benchmarks its strategies on fixed HNSW and Vamana graphs
+of the same data. RIAYN's cheap-first cascade (1-bit gate, int8 traversal, exact re-rank) is also the fastest
+search strategy, at 1.6--2.1$\times$ the exact baseline. Stochastic beams never beat the deterministic one. As a
+construction step, beam search is slower than NN-descent up to recall 0.8, but it is the only way we found past
+NN-descent's ceiling: a polish after RIAYN's stop reaches 0.90 at 2M points in \SI{79}{s}.
+
+\textbf{Part~III (Ch\'avez's indexes)} studies four recent indexes by Edgar Ch\'avez and the older ideas behind
+them. It is in progress.
 \end{abstract}

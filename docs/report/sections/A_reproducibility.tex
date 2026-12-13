@@ -1,5 +1,6 @@
 \section{Reproducibility}\label{app:repro}
 
+\paragraph{\Cref{part:riayn} (RIAYN).}
 \begin{itemize}[leftmargin=*]
   \item Native core: \repo{cpp/} (library version 13); Python bindings: \repo{src/riayn/native.py}.
   \item Challenge-style runner: \repo{scripts/riayn_task1.py} with \repo{configs/task1_portfolio.yaml}.
@@ -10,3 +11,15 @@
         \repo{scripts/make_writeup_figures.py}.
   \item Tests (94): \texttt{python -m pytest -q -p no:anyio}.
 \end{itemize}
+
+\paragraph{\Cref{part:beam} (beam search).}
+\begin{itemize}[leftmargin=*]
+  \item Engine: \repo{scripts/beam/beam.cpp} (CMake, MSVC \texttt{/O2 /arch:AVX2}; hnswlib from source). Build
+        and run instructions: \repo{scripts/beam/README.md}.
+  \item Drivers: \repo{scripts/beam/prep_queries.py}, \repo{run_bench.py}, \repo{run_construct.py},
+        \repo{riayn_stages.py}; summaries and figures: \repo{summarize.py}, \repo{plot_extra.py}.
+  \item The SISAP'26 prototype, unchanged: \repo{scripts/beam/legacy/}.
+  \item Results: \repo{results/beam/}; graphs and pools (not versioned): \repo{data/processed/beam/}.
+\end{itemize}
+
+\paragraph{\Cref{part:chavez} (Ch\'avez's indexes).} To be added (\repo{scripts/chavez/}, \repo{results/chavez/}).

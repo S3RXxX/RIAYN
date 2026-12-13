@@ -1,0 +1,40 @@
+\section{Common setup}\label{sec:setup}
+
+This section holds what the three parts share. Each part adds its own protocol: \cref{sec:riayn-setup} for the
+same-machine comparison of Task~1 entries, and \cref{sec:p1-setup} for the beam-search benchmark.
+
+\paragraph{Data.}
+We use three data sets.
+\begin{itemize}[leftmargin=*]
+  \item The full Task~1 Wikipedia set: 6.35M BGE-M3 embeddings~\cite{chen2024m3}, 1024 dimensions,
+        float16~\cite{sisap2026}.
+  \item The 200,000-point development file of the challenge (``200k''). It comes with exact all-$k$NN neighbours
+        and with 10,000 held-out queries (``otest'').
+  \item A 2M uniform random subset of the full set (``2M''; seed 2026, \repo{scripts/make_compare_subset.py}).
+        It is the largest size at which all compared methods fit in memory on our machine, and it is used for
+        every same-machine comparison.
+\end{itemize}
+
+\paragraph{Recall.}
+Recall@15 is the fraction of a point's 15 exact neighbours (by dot product, the point itself excluded) that the
+graph or search returns. At 2M it is measured on 10,000 random points against their exact float top-15
+(\repo{gold_sample10k.h5}), which gives a standard error of about 0.002. At 200k it is measured on 10,000 random
+base points, or on the otest queries, against the file's own ground truth. RIAYN's stopping rule never sees these
+sets: it builds its own sample (\cref{sec:stop-rule}).
+
+\paragraph{Hardware.}
+All runs use one laptop with an Intel i7-13700H (6 performance and 8 efficiency cores, 20 threads) and 16\,GB of
+RAM, under Windows~11, with 8 threads unless stated. We keep every run below 12--14\,GB. Native code is compiled
+with AVX2, FMA and F16C (no AVX-512 on this CPU).
+
+\paragraph{Time.}
+Three kinds of time appear in the report, and each table or figure says which one it uses.
+\begin{itemize}[leftmargin=*]
+  \item \emph{Wall clock}, from process start to exit, including loading and writing the graph. This is the
+        challenge's measure, and the one used in the same-machine comparison (\cref{tab:compare}).
+  \item \emph{In-process time}, from the start of encoding to the end of the build, excluding loading. RIAYN's
+        stage times in \cref{part:beam} are of this kind.
+  \item \emph{Throughput} (queries per second) for search on a fixed graph, in \cref{part:beam}.
+\end{itemize}
+Laptop heat makes consecutive runs slower, by \SIrange{0.5}{1}{s} at 2M. Each study therefore repeats its
+baseline at the start and at the end.

@@ -1,0 +1,342 @@
+% Part II of the report (project part 1): beam search. Entries in references.bib.
+% Included after \part{...}\label{part:beam} in main.tex.
+
+This part surveys beam search, first in general and then as the query and construction routine of graph
+indexes. It benchmarks the main strategies on fixed graphs built on our data, adds stochastic variants in the
+spirit of the project, and tests whether beam search is useful for building the Task~1 $k$NN graph. The notes
+behind it are in \repo{docs/related_work/beam_search.md}. The code is in \repo{scripts/beam/} and every number
+comes from \repo{results/beam/}.
+
+\section{State of the art}\label{sec:p1-sota}
+
+\subsection{Beam search in general}\label{sec:p1-general}
+
+Beam search goes back to the Harpy speech recognizer~\cite{lowerre1990harpy}. At each step it keeps only the
+best $B$ partial hypotheses and discards the rest. It trades completeness for time and memory that are linear in
+$B$. Every variant below answers two questions differently: which hypotheses to keep, and when to stop.
+
+\begin{itemize}[leftmargin=*]
+  \item \emph{Filtered} beam search~\cite{ow1988filtered} scores successors in two stages: a cheap filter, then
+        an expensive evaluation of the survivors. This is the scheme our 1-bit gate follows.
+  \item \emph{Best-first} beam search~\cite{meister2020bestfirst} runs beam search as best-first search over a
+        priority queue. It prunes hypotheses that can no longer enter the final set, giving the same result
+        up to $10\times$ faster. Graph ANN search is exactly this best-first form.
+  \item In neural decoding, wider beams find higher-scoring but often worse outputs, the ``beam search
+        curse''~\cite{koehn2017six}. Adaptive pruning thresholds save expansions at equal
+        quality~\cite{freitag2017beam}. Beam search turns out to be the exact solution of a different objective
+        that favours uniform information density~\cite{meister2020answer}. For open-ended text, sampling beats
+        deterministic beams~\cite{holtzman2019degeneration}, and diverse beam
+        search~\cite{vijayakumar2018diverse} penalizes similar hypotheses.
+  \item \emph{Stochastic} beam search~\cite{kool2019stochastic} perturbs the scores with Gumbel noise before the
+        top-$B$ selection. This draws an exact sample without replacement (the Gumbel-top-$k$ trick, related
+        to A$^*$ sampling~\cite{maddison2014astar}). A temperature moves it from greedy beam search to pure
+        sampling.
+\end{itemize}
+
+\subsection{Beam search on proximity graphs}\label{sec:p1-graph}
+
+HNSW~\cite{malkov2020hnsw}, Vamana/DiskANN~\cite{subramanya2019diskann} and NSG~\cite{fu2019nsg} all answer a
+query $q$ the same way:
+\begin{enumerate}[leftmargin=*]
+  \item Seed a list with entry points.
+  \item Repeatedly expand the best unexpanded node: score its unvisited out-neighbours against $q$ and insert
+        the ones that beat the worst entry of the list, which is capped at $L$ (\texttt{ef}).
+  \item Stop when every entry in the list has been expanded.
+\end{enumerate}
+With $L=1$ this is greedy routing as in NSW~\cite{malkov2014nsw}. Prokhorenkova and
+Shekhovtsov~\cite{prokhorenkova2020theory} analyse when greedy and beam search succeed. A query costs about
+(hops $\times$ degree) distance evaluations, each at a random address. For 1024-d float16 rows that is
+\SI{2}{KB}, or 32 cache lines. There are two budgets: arithmetic (the number and cost of products) and memory
+(random fetches). ANN-Benchmarks~\cite{aumuller2020annbench} and the survey of Wang et al.~\cite{wang2021graphsurvey}
+fix the methodology we follow: recall against throughput, with the graph held fixed.
+
+\paragraph{Strategies that change the search.}
+\begin{itemize}[leftmargin=*]
+  \item \emph{Entry point.} The options are HNSW's hierarchy, a fixed medoid (Vamana, NSG), or random or
+        multiple seeds, which GPU searches such as CAGRA~\cite{ootomo2024cagra} use. In high dimension the
+        hierarchy adds little~\cite{lin2019promises}. Munyampirwa et al.~\cite{munyampirwa2024hubs} explain this
+        by a ``highway'' of hub nodes that flat graphs form on their own.
+  \item \emph{Beam width and termination.} The standard rule is a fixed $L$. Learned adaptive early
+        termination~\cite{li2020earlyterm} stops each query when a gradient-boosted model predicts that more
+        work will not help, and is up to $7.1\times$ faster at equal accuracy. DARTH~\cite{chatzakis2025darth}
+        lets the user set a target recall rather than $L$. Patience rules stop after $P$ expansions without
+        progress.
+  \item \emph{Cheap-first pruning.}
+        \begin{itemize}
+          \item ADSampling~\cite{gao2023adsampling} tests a partial distance after a random rotation.
+          \item FINGER~\cite{chen2023finger} estimates distances from low-rank angles and reports a 20--60\%
+                gain on HNSW.
+          \item Probabilistic routing~\cite{lu2024probrouting} skips neighbours with a guarantee and is
+                1.6--2.5$\times$ faster.
+          \item RaBitQ~\cite{gao2024rabitq} gives 1-bit estimates with error bounds.
+          \item RIAYN's Hamming gate (\cref{sec:method}) is the same idea inside NN-descent.
+        \end{itemize}
+  \item \emph{Two-stage search.} Traverse on compressed vectors and re-rank exactly: PQ~\cite{jegou2011pq} in
+        DiskANN, or LVQ~\cite{aguerrebere2023lvq}.
+  \item \emph{Memory layout.} Software prefetch (hnswlib), graph reordering~\cite{coleman2022reorder} (up to
+        40\% lower latency), and intra-query parallelism~\cite{peng2023iqan}.
+\end{itemize}
+
+\paragraph{Beam search inside construction.}
+HNSW and Vamana insert each point by a beam search on the graph built so far, followed by neighbour selection.
+ParlayANN~\cite{manohar2024parlayann} makes these builds parallel and deterministic. Search-free builders replace
+the per-point search with partitions and local all-pairs: PiPNN~\cite{rubel2026pipnn}, which underlies the Task~1
+winner~\cite{rubel2026task1}, and Ch\'avez's Dense~\cite{chavez2026dense}. Ch\'avez~\cite{chavez2026wall} argues
+that the random accesses of per-point search are what limits search-based construction.
+NN-descent~\cite{dong2011nndescent}, used in RIAYN, is search-free too. For Task~1 this leaves two questions.
+Can ``build an index, then search every point'' compete? And can a beam search \emph{refine} a cheap $k$NN
+graph better than NN-descent does?
+
+\section{Benchmark setup}\label{sec:p1-setup}
+
+One C++ engine (\repo{scripts/beam/beam.cpp}, MSVC \texttt{/O2 /arch:AVX2}) implements every strategy on the
+same data structures. Only the search changes between rows, so the differences measure the search and not the
+code base. The graphs are fixed and built once:
+\begin{itemize}[leftmargin=*]
+  \item HNSW ($M=16$, \texttt{efConstruction}$=200$, hnswlib built from source with a float16 inner-product
+        space), at 200k and 2M points;
+  \item Vamana ($R=32$, $L=64$, $\alpha=1.2$, our own implementation), at 200k and 2M.
+\end{itemize}
+The build times are in \repo{results/beam/builds.csv}: HNSW 25\,s and 414\,s, Vamana 40\,s and 579\,s, at 200k
+and 2M. The data are the 200k development set and the 2M
+Wikipedia subset of \cref{sec:setup}, BGE-M3, 1024-d float16, dot product. The query sets are:
+\begin{itemize}[leftmargin=*]
+  \item 10k base points searched for their own 15 neighbours (``self''), which is what all-$k$NN construction
+        does;
+  \item at 200k, also the held-out query set (``otest'').
+\end{itemize}
+All runs use 8 threads on the laptop of \cref{sec:setup}. Each point is the median of 3 repetitions. We sweep
+$L\in\{16,\dots,128\}$ and report throughput interpolated at fixed recall@15. The unchanged baseline runs first
+and last in every study as a check on heat drift; the two runs agree within 3\%.
+
+The strategies, all on the same beam:
+\begin{itemize}[leftmargin=*]
+  \item \emph{base}: hierarchy entry, exact float16 products, prefetch on.
+  \item \emph{entry}: medoid; 1 or 8 random entries; \emph{pivot}, the best of 1024 sampled points ranked by
+        1-bit Hamming distance.
+  \item \emph{patience}: stop after $P$ expansions without improving the top 15.
+  \item \emph{gate}: before an exact product, skip a neighbour whose 1-bit estimate of the similarity cannot
+        beat the worst entry of the beam. This is RIAYN's gate of \cref{eq:gate}, with $z$ standard
+        deviations of slack.
+  \item \emph{int8\_rerank}: traverse with int8 products in the randomized-Hadamard space, then re-rank exactly.
+  \item \emph{gate8}: the gate in front of int8 traversal and exact re-ranking, i.e.\ RIAYN's cheap-first
+        cascade.
+  \item \emph{bit\_rerank}: traverse on 1-bit codes, then re-rank.
+  \item \emph{noprefetch}: prefetch off.
+  \item \emph{reorder}: rows and graph renumbered in breadth-first order.
+\end{itemize}
+
+\section{Search strategies on a fixed graph}\label{sec:p1-search}
+
+\begin{table}[t]
+  \centering\small\setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lccccccc}
+    \toprule
+    & \multicolumn{3}{c}{HNSW 200k} & \multicolumn{2}{c}{Vamana 200k} & HNSW 2M & Vamana 2M \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(lr){7-7}\cmidrule(lr){8-8}
+    strategy & self @.95 & self @.97 & otest @.90 & self @.97 & otest @.90 & self @.95 & self @.95 \\
+    \midrule
+    base (QPS)        & 43.9k & 29.0k & 19.6k & 30.0k & 18.8k & 20.1k & 12.1k \\
+    \midrule
+    entry: medoid     & 0.95 & 0.96 & 0.98 & 0.99 & 0.96 & 0.78 & 1.00 \\
+    entry: 8 random   & 0.85 & 0.90 & 0.94 & 0.64 & 0.82 & 0.78 & 0.89 \\
+    entry: 1-bit pivot& 1.05 & 1.02 & 1.02 & \textbf{1.53} & 1.05 & 1.11 & \textbf{1.52} \\
+    patience          & 0.90 & 0.94 & 0.97 & 1.29 & 0.89 & 1.03 & 1.31 \\
+    no prefetch       & 0.98 & 0.99 & 1.01 & 1.00 & 1.00 & 0.96 & 0.94 \\
+    BFS reorder       & 0.93 & 1.01 & 1.04 & 1.10 & 1.05 & 1.04 & 1.08 \\
+    gate ($z=1$)      & 1.52 & 1.66 & 1.70 & 1.58 & 1.50 & 1.52 & 1.42 \\
+    int8 + re-rank    & 1.38 & 1.40 & 1.44 & 1.50 & 1.41 & 1.38 & 1.35 \\
+    1-bit + re-rank   & 0.88 & 0.90 & 1.81 & 0.81 & 1.47 & 0.83 & 1.10 \\
+    gate8 ($z=1$)     & 1.76 & 1.90 & 1.94 & 1.76 & 1.77 & 1.72 & 1.59 \\
+    gate8 + reorder   & \textbf{1.85} & \textbf{2.00} & \textbf{2.01} & \textbf{2.07} & \textbf{2.02} & \textbf{1.87} & \textbf{1.90} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Search strategies on fixed graphs: throughput relative to the baseline at equal recall@15, 8 threads.
+    The first row is the baseline's QPS. Vamana 2M reaches at most 0.969 at $L=128$, so it is reported at 0.95. Source: \repo{results/beam/summary_recall15.csv}, built from
+    \repo{results/beam/<dataset>_<graph>_<qset>.csv}.}
+  \label{tab:p1-strategies}
+\end{table}
+
+\Cref{tab:p1-strategies} and \cref{fig:p1-frontier} give five findings.
+\begin{enumerate}[leftmargin=*]
+  \item \emph{Doing less arithmetic is what pays.} At recall 0.95 the baseline computes about 540 exact
+        1024-d products per query at 200k and 1000 at 2M. The gate removes 55\% of them for a few hundred
+        Hamming distances. With int8 traversal behind it, the exact work drops to the $L$ re-ranked candidates
+        (25--45 per query). The full cascade is 1.6--1.9$\times$ faster on both graphs, both query sets and both
+        sizes, and 1.85--2.07$\times$ with reordering. This is FINGER's and ADSampling's idea, and the size of the
+        gain matches FINGER's report. It is also exactly the cascade RIAYN uses inside NN-descent.
+  \item \emph{1-bit traversal alone does not work} for nearby queries. With 1-bit traversal and re-ranking,
+        the beam needs about $4\times$ more hops for the same recall. It wins only where every method needs a wide beam anyway: on the held-out queries
+        at low recall, and slightly ($1.10\times$) on the 2M Vamana graph, whose own recall tops out at 0.969.
+  \item \emph{The entry point matters only without a hierarchy.} On HNSW, hierarchy, medoid and pivot entries
+        are within 5\%. On Vamana, starting from the best of 1024 pivots by Hamming distance (cost: 1024
+        popcounts) saves a third of the exact work and gives $1.5\times$ at recall 0.97 on self queries. At 2M it gives the same
+        $1.5\times$ (recall 0.95).
+        Random entries cost 6--36\%. This agrees with the ``hub highway'' explanation~\cite{munyampirwa2024hubs}:
+        any good start reaches the hubs in a few hops.
+  \item \emph{Termination rules and prefetch are second order.} Patience gains only on Vamana ($1.29\times$ at
+        200k, $1.31\times$ at 2M); elsewhere it is within $\pm10\%$. Software prefetch is worth 0--6\% on this hardware. BFS
+        reordering alone gives $-7\%$ to $+10\%$, but it adds 4--19\% on top of the cascade once the arithmetic
+        is cheap.
+  \item \emph{The conclusions are stable with scale}: the same ranking holds at 2M on both graphs, with a peak
+        of 6.9\,GB. The cascade gains a little less on Vamana 2M ($1.59\times$, against $1.72\times$ on
+        HNSW 2M).
+\end{enumerate}
+
+\begin{figure}[t]
+  \centering
+  \IfFileExists{figures/part1_frontier_dev200k_hnsw_self.png}{%
+    \includegraphics[width=0.49\linewidth]{part1_frontier_dev200k_hnsw_self.png}\hfill
+    \includegraphics[width=0.49\linewidth]{part1_frontier_wiki2m_hnsw_self.png}}{\fbox{figure: see caption}}
+  \caption{Recall@15 against queries per second on fixed HNSW graphs, 200k (left) and 2M (right), 8 threads.
+    Files: \repo{results/beam/fig_frontier_dev200k_hnsw_self.png} and
+    \repo{results/beam/fig_frontier_wiki2m_hnsw_self.png}.}
+  \label{fig:p1-frontier}
+\end{figure}
+
+\section{Stochastic beam search}\label{sec:p1-stoch}
+
+In the spirit of the project we add three kinds of randomness to the beam:
+\begin{itemize}[leftmargin=*]
+  \item \emph{Gumbel retention} (\texttt{keep}): the beam keeps the top $L$ by similarity plus Gumbel noise of
+        scale $\tau$. This is the stochastic beam search of Kool et al.~\cite{kool2019stochastic} on a graph.
+        The exact top 15 are tracked apart, so the output is never noisier than what was visited.
+  \item \emph{Gumbel expansion order} (\texttt{sel}): the next node to expand is drawn from a Gumbel-softmax
+        over the unexpanded entries, instead of the best one.
+  \item \emph{Edge dropout} (\texttt{drop}): each out-edge is skipped with probability $p$.
+\end{itemize}
+Each kind is run with $\tau\in\{0.005,0.01,0.02,0.05\}$ or $p\in\{0.1,0.25,0.5\}$, alone and on top of the
+cascade.
+
+The answer is clear, and it is the same one \cref{part:riayn} reached for NN-descent:
+\begin{itemize}[leftmargin=*]
+  \item \emph{Noise in what is kept always loses.} Gumbel retention costs 2--28\% at equal recall ($\tau\le
+        0.02$; 72\% at $\tau=0.05$). Dropout costs 6--50\%. Both have to widen the beam to recover the same
+        neighbours.
+  \item \emph{Noise in the expansion order is free but useless.} At small $\tau$ it is mostly within $\pm4\%$ of
+        the deterministic beam (one point at $-15\%$), about the drift between our two baseline runs. It raises the
+        highest recall reached at $L=128$ by up to 0.01 on held-out queries, a small sign of useful diversity, but never at a lower
+        cost.
+\end{itemize}
+The 2M results agree: at recall 0.95 the cascade gives $1.68\times$, its \texttt{sel} variant $1.65\times$, and
+\texttt{keep} $1.52\times$. Similarity order is already the right exploration order on these graphs. Randomness
+helps to \emph{build} a graph (random forests, sampling in NN-descent), not to search one.
+Source: \repo{results/beam/*_stoch.csv}, \repo{results/beam/fig_stoch_*.png}.
+
+\section{Beam search for building the Task~1 graph}\label{sec:p1-construct}
+
+We test the two ways beam search can serve all-$k$NN construction (\cref{fig:p1-construct}).
+
+\emph{(i) Build an index, then search every point.} HNSW plus a gated search of all points reaches recall@15
+0.91 at 200k. The search takes 2.0\,s, but the HNSW build takes 25.4\,s. At 2M the search takes 33.5\,s (0.88)
+after a 414\,s build. The search is as cheap as RIAYN's whole run: RIAYN reaches 0.81 in 1.9\,s at 200k and
+26.7\,s at 2M. These RIAYN runs use the self-stopping setting \texttt{s321c8} of \cref{tab:compare}. Their times
+are measured inside the process, from the start of encoding to the stop. They include the sketch and the stopping
+rule's sample (0.3\,s at 200k, 2.6\,s at 2M) but not reading the data or writing the graph, which is why the 2M
+time is below the \SI{27.3}{s} wall clock of \cref{tab:compare}. It is the per-point insertion searches of the build that cost 13--16$\times$ more in total, which is
+Ch\'avez's point~\cite{chavez2026wall} and consistent with a search-free builder winning Task~1~\cite{rubel2026task1}.
+
+\emph{(ii) Refine a cheap graph by beam search.} We seed each point's beam with its current neighbours in a
+RIAYN graph and run the cascade over the graph made of those lists and their reverse edges. Every point is
+searched once per round, and the lists are replaced at the end of the round. All recalls in this section
+are measured against exact ground truth on the 10k self queries; RIAYN's own sample estimates agree within 0.01.
+\begin{itemize}[leftmargin=*]
+  \item \emph{As a replacement for NN-descent} it loses. From RIAYN's forest graph (1.13\,s, recall 0.51), one
+        round with $L=16$ reaches 0.81 at 2.5\,s, against 1.9\,s for NN-descent. At 2M the forest graph starts
+        at recall 0.43 (12.9\,s), lower than the $\approx 0.50$ of \cref{sec:res-random} because \texttt{s321c8}
+        uses fanout 3,2,1 rather than 4,2,1. From there one round reaches 0.79 at 36\,s, against 0.81 at
+        26.7\,s for NN-descent.
+  \item \emph{As a polish after NN-descent} it wins. NN-descent levels off: RIAYN continued three iterations
+        past its stop reaches only 0.879 at 200k (2.4\,s), because the pools of 20 stop changing. One gated round
+        with $L=16$ on RIAYN's stopped graph (recall 0.808) adds 1.2\,s and reaches 0.884 (3.2\,s in total);
+        $L=24$ reaches 0.904 (3.7\,s); two rounds with $L=24$ reach 0.927 (5.6\,s). At 2M the level is lower:
+        NN-descent continued three iterations past its stop reaches 0.838 at 28.3\,s. (This is a second run,
+        which stopped earlier, at 24.3\,s; the stopped graph used below is from the 26.7\,s run.) One round on
+        the stopped graph reaches 0.862 at 44\,s, and two rounds with $L=24$ reach 0.898 at 79\,s.
+\end{itemize}
+NN-descent reaches 0.8 cheaply because it compares many pairs at once, then stalls. Beam search on the result
+then reaches neighbours that local joins no longer meet.
+
+\begin{figure}[t]
+  \centering
+  \IfFileExists{figures/part1_construct_dev200k.png}{%
+    \includegraphics[width=\linewidth]{part1_construct_dev200k.png}}{\fbox{figure: see caption}}
+  \caption{Beam search in construction, 200k, 8 threads. (a) Recall@15 of the $k$NN graph against total time,
+    log scale: RIAYN alone; RIAYN up to a stage, then gated beam rounds; HNSW build plus search of all points;
+    the author's SISAP'26 prototype. (b) Deterministic and stochastic beams refining the same forest graph. File:
+    \repo{results/beam/fig_construct_dev200k.png}; the 2M version is \repo{results/beam/fig_construct_wiki2m.png}.}
+  \label{fig:p1-construct}
+\end{figure}
+
+\paragraph{Stochastic beams in construction.} Here too, retention noise and dropout save 5--17\% of a round's
+time but lose recall in proportion, and Gumbel expansion order costs about 6\% more time for $+0.005$ recall
+(\cref{fig:p1-construct}b). None improves on the deterministic cascade at equal time.
+
+\section{Personal note: improvement over the SISAP'26 prototype}\label{sec:p1-prototype}
+
+This section is kept separate from the state-of-the-art comparison. It measures the author's own progress since
+the SISAP 2026 Task~1 submission, a PiPNN-style prototype (\repo{scripts/beam/legacy/pipnn_dot.hpp}, copied
+unchanged from the submitted commit). We compile it with the same compiler and run its beam search on our
+fixed graphs and query sets (\cref{tab:p1-proto}, \cref{fig:p1-proto}).
+\begin{itemize}[leftmargin=*]
+  \item At equal recall, the new engine's exact baseline is 1.2--1.6$\times$ faster. It avoids converting
+        float16 rows to a float32 buffer per neighbour and uses an epoch-marked visited array and a sorted
+        beam instead of two heaps.
+  \item The cheap-first cascade adds another factor: 2.2--2.9$\times$ over the prototype, 2.4--3.1$\times$ with
+        reordering.
+  \item The gap grows with size, from 2.2--2.5$\times$ at 200k to 2.8--2.9$\times$ at 2M.
+\end{itemize}
+End to end, the prototype as submitted (int8 $=\mathrm{round}(127v)$, $R=32$, beam 32) takes 120\,s at 200k
+(recall@15 0.92) and 2223\,s at 2M (0.89). It spends 93--95\% of that time in its graph build. RIAYN reaches 0.81 in
+1.9\,s and 26.7\,s, and a beam polish brings it to 0.90 within a few seconds more at 200k. The prototype's search
+was never its bottleneck; building with per-point searches was.
+
+\begin{table}[t]
+  \centering\small
+  \begin{tabular}{llcccc}
+    \toprule
+    graph, queries & recall@15 & prototype QPS & new: base & new: gate8 & new: gate8 + reorder \\
+    \midrule
+    HNSW 200k, self    & 0.95 & 33.8k & 1.30$\times$ & 2.28$\times$ & 2.39$\times$ \\
+    HNSW 200k, self    & 0.97 & 22.5k & 1.29$\times$ & 2.45$\times$ & 2.59$\times$ \\
+    HNSW 200k, otest   & 0.90 & 16.7k & 1.17$\times$ & 2.34$\times$ & 2.42$\times$ \\
+    Vamana 200k, self  & 0.97 & 20.7k & 1.45$\times$ & 2.49$\times$ & 2.92$\times$ \\
+    Vamana 200k, otest & 0.90 & 15.0k & 1.25$\times$ & 2.20$\times$ & 2.52$\times$ \\
+    HNSW 2M, self      & 0.95 & 12.3k & 1.64$\times$ & 2.87$\times$ & 3.11$\times$ \\
+    HNSW 2M, self      & 0.97 &  7.1k & 1.50$\times$ & 2.80$\times$ & 3.06$\times$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{The SISAP'26 prototype's beam search against the new engine on the same graphs and queries, 8
+    threads; speed-ups at equal recall. Source: \repo{results/beam/legacy_search.csv},
+    \repo{results/beam/prototype_summary.csv}.}
+  \label{tab:p1-proto}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \IfFileExists{figures/part1_prototype_wiki2m_hnsw_self.png}{%
+    \includegraphics[width=0.6\linewidth]{part1_prototype_wiki2m_hnsw_self.png}}{\fbox{figure: see caption}}
+  \caption{The SISAP'26 prototype against the new engine on the same 2M HNSW graph. File:
+    \repo{results/beam/fig_prototype_wiki2m_hnsw_self.png}; the 200k versions are next to it.}
+  \label{fig:p1-proto}
+\end{figure}
+
+\section{What transfers to RIAYN and Task~1}\label{sec:p1-transfer}
+
+\begin{enumerate}[leftmargin=*]
+  \item \emph{The cheap-first cascade is the right design, for search as for construction.} The same
+        1-bit gate, int8 work and exact re-rank that RIAYN uses inside NN-descent is the best of all the
+        search strategies we tested, at 1.6--2.1$\times$. RIAYN's choice is therefore not specific to
+        NN-descent. A search-based Task~1 or Task~2 entry should use it.
+  \item \emph{Use beam search to polish, not to build.} Adding a final beam-refinement phase to RIAYN after its
+        Monte Carlo stop is the most useful transfer. The stop rule would pick between more NN-descent (cheaper up
+        to about 0.87 at 200k and 0.84 at 2M) and beam rounds (the only way past NN-descent's level). It targets a
+        recall that RIAYN cannot reach today, with code that reuses its codes and gate.
+  \item \emph{Entry points: use the 1-bit pivots} that RIAYN already computes. They cost almost nothing and
+        replace HNSW's hierarchy on flat graphs ($1.5\times$ on Vamana, at 200k and at 2M).
+  \item \emph{Do not add noise to the search.} Gumbel retention, Gumbel expansion order and edge dropout never
+        beat the deterministic beam. RIAYN's stochasticity belongs in the candidate generation (forest,
+        sampled joins) and in the stop rule, where \cref{part:riayn} showed it pays.
+  \item \emph{Prefetch and patience rules} are not worth the complexity on this hardware. Locality reordering
+        is worth 4--19\% once the arithmetic is cheap.
+\end{enumerate}

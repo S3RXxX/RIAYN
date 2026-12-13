@@ -1,0 +1,5 @@
+dataset,stage,steps,cum_s,index_s,sample_est,sample_se
+dev200k,forest,0.0,1.133,0.3,0.5153,0.009
+dev200k,it1,1.0,1.391,0.3,0.6566,0.0094
+dev200k,it2,2.0,1.839,0.3,0.794,0.0083
+dev200k,stop,2.25,1.942,0.3,0.8135,0.0081

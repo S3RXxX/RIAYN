@@ -1,0 +1,28 @@
+\section{What the parts say together}\label{sec:synthesis}
+
+\paragraph{Where randomness helps.}
+The parts test randomness in three places, and give the same answer in each.
+\begin{itemize}[leftmargin=*]
+  \item \emph{Building a graph: yes, as variety.} Random leaders are the cheapest way to get many different
+        partitions (\cref{sec:res-random}), and NN-descent samples its joins.
+  \item \emph{Deciding when to stop: yes, as sampling for estimation.} A few hundred random points certify the
+        graph's recall well enough to stop at a controlled risk (\cref{sec:res-stop}).
+  \item \emph{Codes, decisions and search: no, as noise.} Dithered codes, randomized gates
+        (\cref{sec:res-random}) and stochastic beams (\cref{sec:p1-stoch}) all lose to their deterministic
+        versions. Ranking is hurt by variance, and noise adds variance without reducing bias.
+\end{itemize}
+
+\paragraph{Cheap first, then exact.}
+The same cascade (a 1-bit Hamming gate, then int8 products, then an exact re-rank) is the core of RIAYN's
+NN-descent and the fastest of all search strategies benchmarked in \cref{part:beam}, at about $2\times$ the exact
+baseline. Both the build and the search are limited by arithmetic on 1024-d vectors more than by memory access:
+reordering memory helps only once the arithmetic is cheap (\cref{sec:res-random,sec:p1-search}).
+
+\paragraph{Search-free first, search last.}
+For Task~1, building a graph by searching it point by point loses: the per-point insertion searches of an HNSW
+build cost 13--16$\times$ RIAYN's whole run (\cref{sec:p1-construct}), consistent with a search-free builder
+winning the challenge~\cite{rubel2026task1}. But beam search is the only tool we found that raises recall past
+the level where NN-descent stalls. A search-free build followed by a short beam polish is therefore the natural
+design for targets above recall 0.85.
+
+% TODO(Part III): add what Chavez's indexes add to these three points (Dense vs RIAYN; SOLO vs the stop rule).

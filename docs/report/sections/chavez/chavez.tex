@@ -1,0 +1,25 @@
+% Part III of the report (project part 2): Edgar Chavez's indexes. Placeholder until that part is written.
+% Brief: docs/notes/agent_briefs_parts_1_2.md (Part 2). Notes: docs/related_work/chavez_new_dogs.md.
+% Code and results go to scripts/chavez/ and results/chavez/; new bib entries to references.bib.
+
+\section{Scope (in progress)}\label{sec:p2-scope}
+
+This part is not written yet. It will study four recent indexes by Edgar Ch\'avez, presented in his talk
+``New dogs for old tricks''~\cite{chavez2026talk}, and the older ideas each revives:
+\begin{itemize}[leftmargin=*]
+  \item \emph{GRAFT}~\cite{chavez2026graft}: a parallel, deterministic graph build on a fixed scaffold of
+        spatial-approximation trees.
+  \item \emph{Dense}~\cite{chavez2026dense}: a navigable graph built without search, by partitioning, all pairs
+        per part, and edge selection plus a reachability ``spine''.
+  \item \emph{MISI}~\cite{chavez2026misi}: an inverted index whose vocabulary is a random sample.
+  \item \emph{SOLO}~\cite{chavez2026solo}: sampled inverted lists whose recall is computed from the index before
+        any query.
+\end{itemize}
+It will relate them to the other two parts:
+\begin{itemize}[leftmargin=*]
+  \item Dense against RIAYN's forest, leaves and refinement, stage by stage, and measured as a Task~1 builder on
+        the data of \cref{sec:setup};
+  \item SOLO's computed recall against RIAYN's Monte Carlo stopping rule (\cref{sec:stop-rule});
+  \item Ch\'avez's argument that random memory access limits search-based construction~\cite{chavez2026wall},
+        against the measurements of \cref{sec:p1-construct}.
+\end{itemize}
