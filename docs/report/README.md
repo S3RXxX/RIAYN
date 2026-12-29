@@ -12,8 +12,8 @@ sections/02_setup.tex            common setup: data, recall, hardware, the three
 sections/riayn/                  Part I   RIAYN (project part 3): related_work, method, setup (comparison
                                           protocol), results, discussion
 sections/beam/beam_search.tex    Part II  beam search (project part 1)
-sections/chavez/chavez.tex       Part III Chavez's indexes (project part 2): placeholder for now
-sections/90_synthesis.tex        what the parts say together (has a TODO for Part III)
+sections/chavez/chavez.tex       Part III Chavez's indexes (project part 2)
+sections/90_synthesis.tex        what the parts say together
 sections/91_future_work.tex
 sections/A_reproducibility.tex   appendix, per part
 references.bib                   one bibliography for all parts; every entry checked against Crossref / arXiv /

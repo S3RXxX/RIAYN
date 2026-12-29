@@ -22,4 +22,14 @@
   \item Results: \repo{results/beam/}; graphs and pools (not versioned): \repo{data/processed/beam/}.
 \end{itemize}
 
-\paragraph{\Cref{part:chavez} (Ch\'avez's indexes).} To be added (\repo{scripts/chavez/}, \repo{results/chavez/}).
+\paragraph{\Cref{part:chavez} (Ch\'avez's indexes).}
+\begin{itemize}[leftmargin=*]
+  \item Experiments: \repo{scripts/chavez/e1_coverage.py}, \repo{e2_stall.py}, \repo{e3_knowing_recall.py} (with
+        \texttt{--cost} for the sample timing); shared code: \repo{common.py}; figures: \repo{plot.py}.
+  \item Cells, Dense and 2M: \repo{e4_partitions.py}, \repo{e5_builders.py}, \repo{e6_scale.py}. The 2M ground truth is
+        built with \repo{scripts/make_compare_subset.py}.
+  \item Dense: \texttt{graft-ann}, branch \texttt{fgraft}, commit \texttt{e9f27ef}, with
+        \repo{scripts/chavez/dense_dump.patch}, which writes the candidates before the ending.
+  \item Build: GCC~15.2, CMake \texttt{Release}, Ubuntu under WSL2, with \texttt{RIAYN\_CORE} pointing to the library.
+  \item Results: \repo{results/chavez/}.
+\end{itemize}

@@ -1,25 +1,475 @@
-% Part III of the report (project part 2): Edgar Chavez's indexes. Placeholder until that part is written.
+% Part III of the report (project part 2): Edgar Chavez's indexes.
+% Included after \part{...}\label{part:chavez} in main.tex.
 % Brief: docs/notes/agent_briefs_parts_1_2.md (Part 2). Notes: docs/related_work/chavez_new_dogs.md.
-% Code and results go to scripts/chavez/ and results/chavez/; new bib entries to references.bib.
+% Every measured number comes from
+% results/chavez/*.csv, written by scripts/chavez/. Numbers from Chavez's papers are cited where they are used.
 
-\section{Scope (in progress)}\label{sec:p2-scope}
-
-This part is not written yet. It will study four recent indexes by Edgar Ch\'avez, presented in his talk
-``New dogs for old tricks''~\cite{chavez2026talk}, and the older ideas each revives:
+In a talk titled ``New dogs for old tricks''~\cite{chavez2026talk}, Edgar Ch\'avez presents four recent indexes,
+each built on an older idea. They are search indexes, and Task~1 asks for a $k$NN graph. This part therefore asks
+what they teach about \emph{building} such a graph, with RIAYN (\cref{part:riayn}) as the test case. It has four
+findings:
 \begin{itemize}[leftmargin=*]
-  \item \emph{GRAFT}~\cite{chavez2026graft}: a parallel, deterministic graph build on a fixed scaffold of
-        spatial-approximation trees.
-  \item \emph{Dense}~\cite{chavez2026dense}: a navigable graph built without search, by partitioning, all pairs
-        per part, and edge selection plus a reachability ``spine''.
-  \item \emph{MISI}~\cite{chavez2026misi}: an inverted index whose vocabulary is a random sample.
-  \item \emph{SOLO}~\cite{chavez2026solo}: sampled inverted lists whose recall is computed from the index before
-        any query.
+  \item \emph{Where recall is won.} SOLO's way of accounting for recall applies exactly to RIAYN's first two
+        stages. The partition is the main limit there, not the Hamming filter (\cref{sec:p2-where}).
+  \item \emph{Better cells.} Dense's $k$-means cells cover far more true pairs than RIAYN's forest for the same number
+        of comparisons. Used inside RIAYN they shorten the build by 10\% at 2M points. Dense itself takes four times
+        as long as RIAYN (\cref{sec:p2-dense}).
+  \item \emph{Which neighbours are missed.} NN-descent stalls on points whose neighbours are not neighbours of each
+        other, the same property that Ch\'avez finds makes a data set expensive for Dense (\cref{sec:p2-who}).
+  \item \emph{Knowing the recall.} SOLO's certificate and RIAYN's stopping rule use the same sample for different
+        questions. The rule can be given a finite-sample guarantee over the whole run (\cref{sec:p2-know}).
 \end{itemize}
-It will relate them to the other two parts:
+The detailed experiments use the 200k set. \Cref{sec:p2-scale} repeats the main ones at 2M points.
+
+\section{Four indexes and their old tricks}\label{sec:p2-indexes}
+
+\paragraph{GRAFT: search a fixed graph.}
+HNSW and Vamana insert points one at a time, so each search depends on earlier insertions. GRAFT~\cite{chavez2026graft}
+removes that dependence. It builds several spatial-approximation trees~\cite{navarro2002sat} from random roots and
+merges them into one fixed graph. Every point then searches that graph with itself as the query, in parallel, and
+the vertices it expanded are pruned to form its edges. The result is identical for any number of threads. A
+\emph{patience} rule ends a point's search after a fixed number of expansions without improvement. GRAFT reports a
+search budget tuned at $10^7$ points that gives a worse graph at $10^8$, while patience keeps the quality.
+
+\paragraph{Dense: do not search at all.}
+Dense~\cite{chavez2026dense} builds a navigable graph in three stages. The \emph{pool} partitions the data into
+overlapping cells and compares all pairs in each cell. The \emph{ending} prunes each point's candidates with a
+half-space-proximal rule~\cite{chavez2006hsp}. The \emph{spine} adds the edges of a tree so that every point can be
+reached.
+
+\paragraph{MISI: describe an object by its nearest sample points.}
+MISI~\cite{chavez2026misi} is an inverted index whose vocabulary is a random sample of the data. It extends the
+permutation index NAPP~\cite{tellez2013napp} from a fixed number of reference points to a number proportional to
+$n$. A query votes for the objects that share sample points with it, and the best candidates are verified exactly.
+
+\paragraph{SOLO: replace the vote by a scan.}
+SOLO~\cite{chavez2026solo} keeps that representation and drops the vote: it scans the selected lists in full, with
+the true distance. A true neighbour is then returned exactly when it shares a list with the query. Recall therefore
+equals a \emph{coverage}, the fraction of (query, true neighbour) pairs that share a list. Coverage can be computed
+from the stored lists for every setting, before any query is served.
+
+\paragraph{Two related results.}
+Ch\'avez's study of search-based construction~\cite{chavez2026wall} measures evaluations made one random access at
+a time as 20--27$\times$ slower than a dense matrix kernel at about 100 dimensions. Ch\'avez, Patella and
+Bartolini~\cite{chavez2026calibrated} extend PAC nearest-neighbour search~\cite{ciaccia2000pac} to indexes that can
+miss the answer (\cref{sec:p2-posterior}).
+
+\subsection{The same stages in RIAYN and Dense}\label{sec:p2-stages}
+
+\begin{table}[t]
+  \centering\small
+  \begin{tabularx}{\linewidth}{lXX}
+    \toprule
+    Stage & RIAYN (\cref{sec:method}) & Dense~\cite{chavez2026dense} \\
+    \midrule
+    Partition & random leaders in three levels, leaves of at most 512 points & overlapping cells, for example from
+      $k$-means \\
+    Inside a cell & Hamming distance for all pairs, exact product for the 8 closest per point & exact distance for
+      all pairs \\
+    After the cells & NN-descent & occlusion pruning, plus a spanning tree \\
+    Goal & the 15 true neighbours of each point & few distance evaluations per query \\
+    \bottomrule
+  \end{tabularx}
+  \caption{RIAYN and Dense, stage by stage.}
+  \label{tab:p2-stages}
+\end{table}
+
+The first two stages match (\cref{tab:p2-stages}). The third does not, because the goals differ. Pruning drops a
+true neighbour when a closer one already covers its direction, which is right for search and wrong for a $k$NN
+graph. GRAFT gives two measurements of this gap:
 \begin{itemize}[leftmargin=*]
-  \item Dense against RIAYN's forest, leaves and refinement, stage by stage, and measured as a Task~1 builder on
-        the data of \cref{sec:setup};
-  \item SOLO's computed recall against RIAYN's Monte Carlo stopping rule (\cref{sec:stop-rule});
-  \item Ch\'avez's argument that random memory access limits search-based construction~\cite{chavez2026wall},
-        against the measurements of \cref{sec:p1-construct}.
+  \item On the same 200k Wikipedia set, its finished graph contains at most 0.63 of the true 10 nearest neighbours.
+  \item On GloVe, a graph built from trees, votes and NN-descent contained up to 0.85 of them, against 0.605 for
+        Vamana, and still needed 1.4--1.6$\times$ the distance evaluations per query.
+\end{itemize}
+Task~1 recall and search quality are thus different targets. Dense should be judged for Task~1 on its candidates
+\emph{before} the ending.
+
+\section{Setup}\label{sec:p2-setup}
+
+The base setting is RIAYN's \texttt{s321c8} (fanout 3,2,1; 8 exact products per point and leaf; 8 sampled
+neighbours), on the 200k set unless 2M is stated. Results at 200k are means over three build seeds. Recall is official recall@15 on all 200,000
+points against the float ground truth, unless ``int8'' is stated: that is recall against the exact neighbours on the
+int8 codes, which is what RIAYN's sample measures. The two exact lists agree on about 99\% of neighbours
+(\cref{sec:repr}).
+
+These runs use GCC~15 under Ubuntu (WSL2) on the laptop of \cref{sec:setup}. Their times must not be compared with
+the Windows times in \cref{part:riayn,part:beam}. Every time given in this part, RIAYN's included, was measured
+under Ubuntu.
+
+\section{Where recall is won and lost}\label{sec:p2-where}
+
+SOLO's argument holds for any method that compares all pairs inside its cells: a true neighbour is found exactly
+when the two points share a cell. RIAYN then adds a loss and a gain:
+\begin{equation}
+  \text{recall} \;=\; \underbrace{\text{coverage}}_{\text{partition}}
+  \;-\; \underbrace{\text{filter loss}}_{\text{Hamming top 8}}
+  \;+\; \underbrace{\text{net gain}}_{\text{NN-descent}} .
+  \label{eq:p2-account}
+\end{equation}
+
+\begin{table}[t]
+  \centering\small
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Forest & leaves & pairs & coverage & filter & after & after \\
+    fanout & per point & per point & & loss & leaves & NN-descent \\
+    \midrule
+    1,1   & 1.0 &   120 & 0.239 & 0.053 & 0.186 & 0.238 \\
+    2,1   & 2.0 &   288 & 0.401 & 0.085 & 0.317 & 0.859 \\
+    3,2,1 & 5.2 &   811 & 0.605 & 0.102 & 0.503 & 0.880 \\
+    4,2,1 & 7.5 & 1,121 & 0.684 & 0.098 & 0.585 & 0.893 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Recall accounting by forest, after 10 NN-descent iterations. ``Pairs'' counts each pair of a leaf once,
+    divided by $n$. The standard deviation over seeds is at most 0.005. Source:
+    \repo{results/chavez/e1_coverage.csv}.}
+  \label{tab:p2-account}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{part3_accounting}
+  \caption{(a) Origin of each true neighbour pair in the final graph. (b) Recall against the update rate of
+    NN-descent, one point per iteration, for six settings (one seed). Source: \repo{results/chavez/}.}
+  \label{fig:p2-account}
+\end{figure}
+
+\Cref{tab:p2-account,fig:p2-account}a give the result.
+\begin{itemize}[leftmargin=*]
+  \item \emph{The partition loses four times more than the filter.} For the base setting, 39.5\% of true pairs never
+        share a leaf, and the filter drops another 10.2\%.
+  \item \emph{The identity holds.} With the filter off, the recall after the leaves is 0.6046, against a coverage of
+        0.6053. The difference is due to int8 rounding. Keeping 32 candidates instead of 8 already gives 0.596, at
+        four times the exact products.
+  \item \emph{NN-descent repairs both losses.} It recovers 88\% of the filtered pairs and 73\% of the pairs that
+        never shared a leaf. This is why a small filter ($c=8$) is a good trade.
+  \item \emph{Overlap is necessary.} With fanout 1,1 each point is in one leaf, no edge leaves a leaf, and
+        NN-descent cannot cross between leaves. Recall ends at the coverage, 0.24. Two leaves per point are enough
+        to reach 0.86.
+\end{itemize}
+
+\subsection{Better cells for the same pairs}\label{sec:p2-cells}
+
+Dense builds its cells differently: it finds centres with $k$-means and puts each point in the cells of its $m$
+nearest centres. \Cref{fig:p2-cells} compares coverage at equal numbers of pairs.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{part3_partitions}
+  \caption{Coverage of the true 15-NN pairs against the pairs compared, by kind of cell. $k$-means and random-leader
+    cells hold 350 points on average, and each marker adds one cell per point, from 1 to 5. Forest labels are
+    fanouts. Source: \repo{results/chavez/e4_partitions_*.csv}.}
+  \label{fig:p2-cells}
+\end{figure}
+
+\begin{itemize}[leftmargin=*]
+  \item \emph{$k$-means cells cover much more.} At 200k points, two cells of 350 per point cover 0.82 of the true
+        pairs with 812 pairs per point. RIAYN's base forest covers 0.61 with 813.
+  \item \emph{The gain comes from the centres, not from the flat layout.} The same cells around random leaders cover
+        0.57 with 944 pairs, slightly worse than the forest.
+  \item \emph{The advantage remains at 2M points.} Two cells of 350 cover 0.71 with 962 pairs per point, against 0.47
+        with 839 for the base forest and 0.55 with 1,119 for 4,2,1. All kinds of cells cover less than at 200k.
+\end{itemize}
+Finding the centres is the price. \Cref{sec:p2-dense} measures whether it is worth paying.
+
+\paragraph{Determinism.}
+GRAFT guarantees the same graph for any number of threads. RIAYN does not. With one thread the partition is
+identical in every run. With 8 threads and the same seed, only about 60\% of the leaves were the same in two runs.
+Average coverage is unaffected, but single runs cannot be reproduced exactly. The accounting above uses
+one-thread partitions for this reason.
+
+\section{Dense as a Task~1 builder}\label{sec:p2-dense}
+
+We ran Ch\'avez's own code (\texttt{graft-ann}, branch \texttt{fgraft}) with a small patch that writes each point's
+15 best candidates before the ending. We also put Dense's $k$-means cells inside RIAYN, a \emph{hybrid}: the cells
+replace the leader forest, and the Hamming filter, NN-descent and the stopping rule stay the same. The hybrid finds its
+centres with RIAYN's cheap routing (a Hamming shortlist, then exact int8 products).
+
+\begin{table}[t]
+  \centering\small
+  \begin{tabular}{llrrrrr}
+    \toprule
+    Size & Builder & pairs & cells & all & recall@15 \\
+     & & per point & (s) & (s) & \\
+    \midrule
+    200k & Dense, 400 cells, $m=2$                       & 1,156 &  3.4 &  4.8 & 0.818 \\
+         & Dense, 286 cells, $m=2$                       & 1,620 &  2.2 &  4.1 & 0.841 \\
+         & RIAYN, forest                                 &   812 &  0.5 &  1.9 & 0.814 \\
+         & hybrid, 571 cells, $m=2$                      &   900 &  0.4 &  1.5 & 0.808 \\
+         & hybrid, 571 cells, $m=2$, two levels          &   898 &  0.3 &  1.4 & 0.806 \\
+    \addlinespace
+    2M   & Dense, 1,000 cells, $m=2$                     & 4,743 & 30.6 & 93.2 & 0.805 \\
+         & Dense, 2,857 cells, $m=3$, two levels         & 4,026 & 42.0 & 93.1 & 0.844 \\
+         & RIAYN, forest                                 &   840 &  5.7 & 22.9 & 0.806 \\
+         & hybrid, 5,714 cells, $m=2$                    &   961 & 25.1 & 42.3 & 0.807 \\
+         & hybrid, 5,714 cells, $m=2$, two levels        &   957 &  5.0 & 22.4 & 0.808 \\
+         & hybrid, 5,714 cells, $m=3$, two levels        & 2,124 &  5.1 & 20.7 & 0.812 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Time to build a graph with recall of at least 0.8, 8 threads. ``Cells'' is the time to form the partition,
+    ``all'' the whole build. Neither includes reading the data, nor, for RIAYN and the hybrid, encoding and the
+    stopping rule's sample (\SI{0.15}{s} at 200k, \SI{1.2}{s} at 2M). Dense uses 3 $k$-means iterations, as does the
+    hybrid; the hybrid keeps 24 candidates per point and cell instead of 8. Means of three runs at 200k and two at 2M,
+    where Dense was run once. Source: \repo{results/chavez/e5_*.csv}.}
+  \label{tab:p2-dense}
+\end{table}
+
+\begin{itemize}[leftmargin=*]
+  \item \emph{Dense can solve Task~1, more slowly.} It reaches 0.8 without any refinement, but takes about
+        2$\times$ RIAYN's time at 200k and 4$\times$ at 2M (\cref{tab:p2-dense}). It must cover more than 0.8 of the
+        pairs by cells alone, and computes each pair exactly in float32. RIAYN covers half and lets NN-descent find
+        the rest.
+  \item \emph{The ending must be skipped.} With 571 cells, the candidates have recall 0.815. The finished graph keeps
+        0.513, with 29 edges per point.
+  \item \emph{$k$-means cells do help RIAYN.} The hybrid is 26\% faster than RIAYN at 200k (17\% in
+        another set of runs, with a flat search) and 10\% faster at 2M.
+        Giving RIAYN's own forest a larger shortlist does not have this effect.
+  \item \emph{The centres must be searched in two levels.} A flat search costs $n$ times the number of cells, which
+        grows as $n^2$ for cells of fixed size. At 2M it takes \SI{25}{s} and makes the hybrid almost twice as slow as
+        RIAYN. Grouping the centres, an option Dense also has, brings it to \SI{5}{s} for 0.01 of coverage.
+\end{itemize}
+The gain at 2M is \SI{2.2}{s} over two runs, and we chose the hybrid's settings on the same data. It is a promising
+change, not yet an established one. Dense's times include its own implementation choices, so they compare programs
+and not only ideas.
+
+\section{Which neighbours are missed}\label{sec:p2-who}
+
+\Cref{part:beam} found that NN-descent stalls below 0.9 and that beam search gets past that level. A local join
+compares two points only if both are adjacent to a common point. We classify each missing pair at convergence by
+whether such a point exists in the final top-20 graph, taking edges in both directions.
+
+\begin{table}[t]
+  \centering\small
+  \begin{tabular}{lrrrrr}
+    \toprule
+    NN-descent rule & recall & \multicolumn{2}{c}{missing pairs} & exact products & points with \\
+    \cmidrule(lr){3-4}
+     & & common neighbour & none & per point & recall $<0.5$ \\
+    \midrule
+    base (gate, 8 sampled) & 0.880 & 0.035 & 0.082 & 246 & 2.9\% \\
+    no gate                & 0.882 & 0.034 & 0.082 & 386 & 2.9\% \\
+    20 sampled             & 0.934 & 0.007 & 0.055 & 407 & 0.5\% \\
+    no gate, 20 sampled    & 0.935 & 0.005 & 0.055 & 765 & 0.5\% \\
+    \bottomrule
+  \end{tabular}
+  \caption{NN-descent run to convergence. Missing pairs are fractions of all true pairs; the small remainder is in
+    the top~20 but not in the top~15. Source: \repo{results/chavez/e2_arms.csv}.}
+  \label{tab:p2-stall}
+\end{table}
+
+\begin{itemize}[leftmargin=*]
+  \item \emph{The gate is not the cause.} Removing it adds 0.001 of recall for 57\% more exact products
+        (\cref{tab:p2-stall}).
+  \item \emph{Most missing pairs are out of reach.} In the base setting, about 70\% of them have no common
+        neighbour in the final graph, so no further join on that graph can propose them.
+  \item \emph{Sampling is a real lever.} Using 20 neighbours instead of 8 raises the final recall to 0.934. The
+        level at which NN-descent stalls is therefore partly a setting, not a fixed ceiling. It costs 65\% more
+        exact products, and we have not compared its time with the beam polish of \cref{sec:p1-construct}.
+\end{itemize}
+
+\paragraph{Hard points have unconnected neighbours.}
+\emph{Local clustering} is the fraction of a point's true neighbour pairs that are themselves linked. Dense finds
+that it predicts which pairs a partition misses. It also predicts what NN-descent misses. Mean recall rises from
+0.643 in the least clustered tenth of the points to 0.987 in the most clustered. The rank correlation between
+clustering and a point's final recall is 0.70, against 0.61 for the similarity of its 15th neighbour and 0.49 for the
+number of points that list it as a neighbour.
+
+This is consistent with how both stages work: a cell or a common neighbour finds pairs in groups, and these points
+have no group. Even in the exact 15-NN graph, 16\% of true pairs have no common neighbour. These are correlations;
+we have not tested whether spending more work on such points helps. Dense tried giving them more cells and saved only
+3--4\%.
+
+\section{Knowing the recall}\label{sec:p2-know}
+
+\subsection{Is SOLO's certificate the same as RIAYN's stopping rule?}\label{sec:p2-solo}
+
+They share an ingredient and answer different questions.
+\begin{itemize}[leftmargin=*]
+  \item \emph{Both need exact neighbours for a sample.} SOLO's certificate needs one brute-force pass over a sample of
+        queries. It does not avoid ground truth. It avoids \emph{serving} each setting to measure it.
+  \item \emph{SOLO predicts.} It gives the recall of every setting before any is run. This works because its lists are
+        fixed in advance.
+  \item \emph{RIAYN's rule observes.} It measures the graph as it is. It works for any construction, but only after
+        the work is done.
+\end{itemize}
+Neither is a special case of the other. The certificate covers RIAYN up to the leaves: with the filter off, coverage
+on a sample of $m$ points predicts the recall of the leaf stage with a mean error of 0.012 for $m=300$, 0.006 for
+$m=1000$ and 0.004 for $m=3000$ (base setting). It could compare forests before computing any leaf. It stops at
+NN-descent, whose comparisons depend on earlier results: at the base setting the coverage is 0.605 and the final
+recall 0.880.
+
+SOLO also states that its certificate is an expected value, not a bound. The guarantee RIAYN lacks has to come from
+statistics.
+
+\subsection{A stopping rule with a finite-sample guarantee}\label{sec:p2-bet}
+
+RIAYN stops when $\hat R - 1.645\,\widehat{\mathrm{se}} \ge 0.8$ (\cref{sec:stop-rule}). This relies on a normal
+approximation, and it is checked after every chunk, which gives several chances to stop too early. A test by
+betting~\cite{waudbysmith2024betting} avoids both problems.
+
+Let $x_1,\dots,x_m$ be the recalls of the sampled points and $r=0.8$ the target. Fix $\lambda\in[0,1/r]$ and a risk
+$\alpha$ before the run. Stop at the first check where
+\begin{equation}
+  W \;=\; \prod_{i=1}^{m} \bigl(1+\lambda\,(x_i - r)\bigr) \;\ge\; \frac{1}{\alpha}.
+  \label{eq:p2-bet}
+\end{equation}
+
+\paragraph{Claim.}
+Suppose that no point's recall decreases during the run, and that the sample does not influence the graph. Then the
+probability of stopping at any check where the true recall is below $r$ is at most $\alpha$.
+
+\paragraph{Proof.}
+Take one check, with true recall $\mu<r$ over all $n$ points, and let $a_j = 1+\lambda(x_j-r)\ge 0$ for every point
+$j$. For a uniform sample without replacement, $\mathbb{E}[W]$ is the average of $\prod a_j$ over all subsets of size
+$m$. By Maclaurin's inequality this is at most $\bar a^{\,m}$, where $\bar a = 1+\lambda(\mu-r)\le 1$. Markov's
+inequality gives $\Pr(W\ge 1/\alpha)\le\alpha$.
+
+Now take the whole run. $W$ increases with every $x_i$, and no $x_i$ decreases, so $W$ never decreases from one check
+to the next. If the rule fires at any check below $r$, then $W\ge1/\alpha$ also holds at the \emph{last} check below
+$r$. Which check that is depends on the graph and not on the sample, so the one-check bound covers the whole run. No
+correction for repeated checks is needed. \hfill$\square$
+
+\paragraph{Do the conditions hold?}
+The sample only decides when to stop, so it does not influence the graph. A pool only replaces entries by more
+similar ones, so recall against the exact int8 neighbours cannot fall; we observed no decrease in about 21 million
+point-by-check comparisons. The guarantee therefore concerns \emph{int8} recall. In our runs official recall was
+0.803--0.805 at the check where int8 recall first reached 0.8. RIAYN's prefilter returns 99.93\% of the exact
+neighbours; for the guarantee to hold strictly, the sample must be computed without it.
+
+\begin{table}[t]
+  \centering\small
+  \begin{tabular}{llrrr}
+    \toprule
+    Sample & Rule & stops below 0.8 & iterations at stop & official recall at stop \\
+    \midrule
+    300  & RIAYN's rule                & 2.21\% & 2.43 & 0.815 \\
+         & betting, $\lambda=0.5$      & 0.18\% & 2.74 & 0.830 \\
+         & betting, $\lambda=0.75$     & 0.28\% & 2.72 & 0.830 \\
+         & Hoeffding                   & 0      & 4.26 & 0.866 \\
+    \addlinespace
+    1000 & RIAYN's rule                & 1.03\% & 2.34 & 0.810 \\
+         & betting, $\lambda=0.5$      & 0.09\% & 2.49 & 0.818 \\
+         & Hoeffding                   & 0      & 2.92 & 0.839 \\
+    \addlinespace
+    3000 & RIAYN's rule                & 0.27\% & 2.29 & 0.806 \\
+         & betting, $\lambda=0.5$      & 0      & 2.42 & 0.815 \\
+         & Hoeffding                   & 0      & 2.58 & 0.824 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Stopping rules replayed on recorded 200k builds, at $\alpha=0.05$ for the guaranteed rules. For each of
+    three builds we drew 10,000, 4,000 and 2,000 samples of size 300, 1000 and 3000. True int8 recall reaches 0.8 at
+    2.25 iterations. Hoeffding's bound with $m=300$ never stopped within 6 iterations in 12\% of replays; its
+    averages exclude those. Source: \repo{results/chavez/e3_stop.csv}.}
+  \label{tab:p2-stop}
+\end{table}
+
+\paragraph{Result.}
+\Cref{tab:p2-stop} replays the rules. RIAYN's rule stops too early in 2.2\% of replays, in line with the 2.8\% of
+\cref{sec:res-stop} and below its nominal 5\%. The betting rule brings this under 0.3\%, well below its guaranteed
+5\%, and stops 0.3 iterations later with the same 300 points. With 1000 points and $\lambda=0.5$ it stops only 0.05
+iterations later than RIAYN's rule does with 300. Hoeffding's bound carries the same guarantee but is much slower.
+
+\paragraph{Cost of the sample.}\label{sec:p2-cost}
+Computing the exact neighbours of 300 points takes \SI{0.15}{s} with the prefilter and \SI{0.23}{s} without. For 1000
+points it takes \SI{0.51}{s} and \SI{0.77}{s} (8 threads, best of three). An NN-descent iteration takes about
+\SI{0.4}{s} at 200k, so the larger sample costs more than the quarter iteration it saves.
+
+\subsection{Convergence is not recall}\label{sec:p2-patience}
+
+GRAFT's patience stops when progress stops. For a whole graph the matching signal is NN-descent's update rate, a
+common stopping test~\cite{dong2011nndescent}. \Cref{fig:p2-account}b shows why it cannot replace a sample. When the
+update rate falls below $10^{-3}$, recall is 0.24, 0.82, 0.86, 0.88, 0.89 or 0.93, depending on the setting. The
+signal says that more of the same work will not help. It does not say whether the graph is good. Patience remains
+useful to decide \emph{when to change method}, for example to start a beam polish.
+
+\subsection{Confidence for each point}\label{sec:p2-posterior}
+
+A graph's average recall does not say which points are right. For the single nearest neighbour, Ch\'avez, Patella and
+Bartolini~\cite{chavez2026calibrated} give the probability that a returned candidate at distance $d$ is correct,
+\begin{equation}
+  \Pr(\text{correct}\mid d) = \frac{R}{R-(1-R)\ln\bigl(1-F(d)\bigr)},
+\end{equation}
+where $R$ is the index's recall and $F$ the distribution of true nearest-neighbour distances. Both can be estimated
+from RIAYN's sample. The formula assumes that recall does not depend on how far a point's neighbour is.
+
+We applied it to the first neighbour of every point, with $R$ and $F$ from 1000 points. After two iterations
+($R=0.87$), points given a confidence of 0.95 or more were right in 99.5\% of cases, against a mean prediction of
+97.6\%. Points given 0.5--0.7 were right in only 39\%, against a prediction of 63\%. The formula is thus safe for easy
+points and too optimistic for hard ones. The authors predict this pattern when recall falls with distance, which is
+what \cref{sec:p2-who} found. It could pick the points to skip in a polish, but not measure how bad the others are. It
+covers one neighbour, not 15.
+
+\section{Do the findings hold at 2M points?}\label{sec:p2-scale}
+
+We repeated the main measurements on the 2M subset of \cref{sec:setup}, with one build seed and recall measured on
+10,000 random points with exact neighbours (\cref{tab:p2-scale}).
+
+\begin{table}[t]
+  \centering\small
+  \begin{tabular}{lrr}
+    \toprule
+    Base setting unless stated & 200k & 2M \\
+    \midrule
+    Coverage of the forest                        & 0.605 & 0.471 \\
+    Filter loss                                   & 0.102 & 0.049 \\
+    \addlinespace
+    Recall at convergence                         & 0.880 & 0.840 \\
+    \quad without the gate                        & 0.882 & 0.841 \\
+    \quad 20 sampled                              & 0.934 & 0.908 \\
+    Missing pairs without a common neighbour      & 0.082 & 0.117 \\
+    \addlinespace
+    Iterations until int8 recall is 0.8           & 2.25  & 3.50 \\
+    RIAYN's rule, 300 points: stops below 0.8     & 2.2\% & 4.5\% \\
+    Betting, 300 points: stops below 0.8          & 0.2\% & 0.6\% \\
+    Betting, 300 points: not stopped by iteration 6 & 0.0\% & 35\% \\
+    Betting, 1000 points: not stopped by iteration 6 & 0.0\% & 0.2\% \\
+    Sample of 300 points, prefilter / exact (s)   & 0.15 / 0.23 & 1.2 / 2.3 \\
+    Sample of 1000 points, prefilter / exact (s)  & 0.51 / 0.77 & 4.1 / 7.9 \\
+    \bottomrule
+  \end{tabular}
+  \caption{The main measurements at both sizes. Betting uses $\lambda=0.5$. At 2M the rules were replayed on one
+    build, drawing samples from the 10,000 points. Source: \repo{results/chavez/e6_*.csv}.}
+  \label{tab:p2-scale}
+\end{table}
+
+\begin{itemize}[leftmargin=*]
+  \item \emph{The partition matters even more.} Coverage falls to 0.47, and the partition now loses eleven times more
+        pairs than the filter. The pairs per point barely change (811 to 839), because leaf sizes do not grow.
+  \item \emph{NN-descent stalls lower, for the same reason.} The gate is still harmless, most missing pairs still have
+        no common neighbour, and 20 sampled neighbours still raise the level, to 0.908.
+  \item \emph{The betting rule with 300 points is no longer enough.} Recall levels off at 0.84, too close to 0.8 for
+        such a small sample to prove the target: in 35\% of replays the rule had not stopped after 6 iterations. With
+        1000 points it almost always stops, 0.23 iterations after RIAYN's rule with 300, but the exact
+        sample that the guarantee requires costs \SI{6.7}{s} more, about 30\% of the build. The guarantee is therefore
+        cheap at 200k and expensive at 2M.
+  \item \emph{RIAYN's own rule stays within its nominal risk}, at 4.5\% against 5\%, but with little margin.
+\end{itemize}
+
+\section{What transfers to RIAYN and Task~1}\label{sec:p2-transfer}
+
+\begin{enumerate}[leftmargin=*]
+  \item \emph{Improve the partition before the filter.} It loses 4 to 11 times more pairs. $k$-means cells with a
+        two-level search of the centres are the best candidate we found (\cref{sec:p2-dense}).
+  \item \emph{Offer the betting rule as an optional guaranteed mode.} It is a few lines of code, but at 2M it needs
+        1000 exact sample points instead of 300 prefiltered ones.
+  \item \emph{Revisit the number of sampled neighbours} for targets above 0.85. It moves the level at which NN-descent
+        stalls.
+  \item \emph{Use coverage to choose a forest.} It needs only a partition and a sample.
+  \item \emph{Do not prune.} Occlusion pruning serves search and removes true neighbours.
+  \item \emph{MISI's vote is an unlikely filter.} Its analysis shows that a vote over $k_b$ sample points cannot
+        resolve overlap differences below about $1/\sqrt{k_b}$, and RIAYN's Hamming filter already loses little. We
+        did not test this.
+\end{enumerate}
+
+\section{Limitations}\label{sec:p2-limits}
+
+\begin{itemize}[leftmargin=*]
+  \item \emph{One data set, two sizes.} The 6.35M set was not run. Dense's code needs the vectors in float32, which
+        would take 26\,GB; at 2M they already fill most of the 10\,GB available, so memory pressure may have slowed
+        it.
+  \item \emph{Few repetitions at 2M.} The hybrid and RIAYN were built twice, Dense once, and the accounting and stall
+        come from one seed.
+  \item \emph{Dense was tuned lightly.} We tried five settings at 200k and five at 2M, not a full search.
+  \item \emph{Replayed, not deployed.} The betting rule was replayed on recorded builds. It is not in RIAYN's code.
 \end{itemize}

@@ -25,4 +25,19 @@ winning the challenge~\cite{rubel2026task1}. But beam search is the only tool we
 the level where NN-descent stalls. A search-free build followed by a short beam polish is therefore the natural
 design for targets above recall 0.85.
 
-% TODO(Part III): add what Chavez's indexes add to these three points (Dense vs RIAYN; SOLO vs the stop rule).
+\paragraph{What Ch\'avez's indexes add.}
+\begin{itemize}[leftmargin=*]
+  \item \emph{Variety has a measure.} The value of random leaders is their coverage: the fraction of true pairs that
+        share a leaf. It is 0.61 for RIAYN's base forest, and it is the main loss of the search-free stages
+        (\cref{sec:p2-where}).
+  \item \emph{The stall has a shape.} NN-descent misses points whose neighbours are not linked to each other. Most of
+        the pairs it misses have no common neighbour in the final graph (\cref{sec:p2-who}), which fits with a
+        search, able to travel further, getting past that level.
+  \item \emph{Estimation can become a guarantee.} The same random sample supports a stopping rule whose risk is
+        bounded over the whole run, without a normal approximation (\cref{sec:p2-bet}).
+\end{itemize}
+Random leaders are thus cheap variety, but not the best variety. Dense's $k$-means cells cover 0.82 of the true pairs
+at 200k points where the forest covers 0.61, for the same number of comparisons. Inside RIAYN they shorten the build by
+10\% at 2M points. Dense alone, which relies on cells and exact products only, takes four times as long as RIAYN
+(\cref{sec:p2-dense}). These are different programs, but the direction agrees with \cref{part:riayn}: a cheap filter and
+a refinement step save more than a better partition alone.

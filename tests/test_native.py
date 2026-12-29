@@ -61,6 +61,43 @@ def test_forest_pool_is_exact_and_sorted(clustered):
         assert len(np.unique(v)) == len(v)
 
 
+def test_leaves_of_given_cells_match_bruteforce(clustered):
+    """With c_leaf = cell size, the pool holds the exact neighbours among the points that share a cell."""
+    n, K = len(clustered), 8
+    rng = np.random.default_rng(1)
+    cells = [np.sort(rng.choice(n, 400, replace=False)).astype(np.int32) for _ in range(6)]
+    ptr = np.r_[0, np.cumsum([len(c) for c in cells])]
+    pool = native.new_pool(n, K)
+    rank = native.Sketch(clustered, R=1, tau=0.0)
+    native.leaves(clustered, pool, native.NativeParams(c_leaf=400), ptr, np.concatenate(cells), rank)
+    S = clustered @ clustered.T
+    for i in range(0, n, 37):
+        mates = np.unique(np.concatenate([c for c in cells if i in c] or [np.empty(0, int)])).astype(int)
+        mates = mates[mates != i]
+        best = np.sort(S[i, mates])[::-1][:K]
+        got = pool[1][i][pool[0][i] >= 0]
+        assert len(got) == len(best) and np.allclose(got, best, atol=1e-5)
+    with pytest.raises(ValueError):
+        native.leaves(clustered, pool, native.NativeParams(), [0, 1], np.array([n]), rank)
+
+
+def test_assign_matches_bruteforce(clustered):
+    X = np.clip(np.rint(clustered * 400), -127, 127).astype(np.int8)
+    cen = X[::60].copy()
+    S = X.astype(np.int32) @ cen.astype(np.int32).T
+    best = -np.sort(-S, axis=1)[:, :3]
+    sk = native.Sketch(X, R=1, tau=0.0)
+    A = native.assign(X, sk, cen, 3, shortlist=len(cen))
+    assert np.array_equal(np.take_along_axis(S, A, 1), best)
+    rows = np.array([5, 2999, 0])
+    assert np.array_equal(native.assign(X, sk, cen, 3, len(cen), rows), A[rows])
+    gptr, tops = np.array([0, 10, 10, 25, len(cen)]), cen[[0, 1, 12, 30]]      # two levels, one empty group
+    assert np.array_equal(native.assign(X, sk, cen, 3, len(cen), groups=(tops, gptr, 4)), A)
+    assert native.assign(X, sk, cen, 3, 10, groups=(tops, gptr, 1)).max() < len(cen)
+    near = native.assign(X, sk, cen, 1, shortlist=10)[:, 0]
+    assert (S[np.arange(len(X)), near] == best[:, 0]).mean() > 0.9
+
+
 @pytest.mark.parametrize("dtype", [np.float32, np.float16])
 def test_pipeline_high_recall(clustered, dtype):
     X = clustered.astype(dtype)

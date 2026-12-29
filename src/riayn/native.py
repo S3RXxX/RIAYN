@@ -146,6 +146,13 @@ def lib():
         L.riayn_forest.argtypes = [P, C.c_int, C.c_int64, C.c_int, C.POINTER(_Params), C.c_int,
                                    P, C.c_int, P, P, P, P, C.c_int, C.POINTER(_Stats)]
         L.riayn_forest.restype = C.c_int
+        if L.riayn_version() >= 15:
+            L.riayn_leaves.argtypes = [P, C.c_int, C.c_int64, C.c_int, C.POINTER(_Params), P, C.c_int64, P, P,
+                                       P, P, P, C.c_int, C.POINTER(_Stats)]
+            L.riayn_leaves.restype = C.c_int
+            L.riayn_assign.argtypes = [P, C.c_int64, C.c_int, P, P, C.c_int64, P, C.c_int, P, C.c_int, C.c_int,
+                                       C.c_int, P, P, P, C.c_int]
+            L.riayn_assign.restype = C.c_int
         L.riayn_nnd_iteration.argtypes = [P, C.c_int, C.c_int64, C.c_int, C.POINTER(_Params), C.c_uint64,
                                           P, P, P, P, C.c_int, C.POINTER(_Stats)]
         L.riayn_nnd_iteration.restype = C.c_int
@@ -224,6 +231,57 @@ def forest(X: np.ndarray, pool, params: NativeParams, replicas: int = 1, part: "
                             ids.ctypes.data, sims.ctypes.data, flags.ctypes.data, ids.shape[1], C.byref(st))
     if rc != 0:
         raise RuntimeError(f"riayn_forest failed ({rc})")
+    return _stats(st)
+
+
+def assign(X: np.ndarray, sketch: "Sketch", centres: np.ndarray, m: int, shortlist: int = 10, rows=None,
+           threads: int = 0, groups=None) -> np.ndarray:
+    """The m nearest int8 ``centres`` (dot product, best first) of the given rows of X (default: all): Hamming
+    shortlist on sign sketches, then exact products. ``shortlist >= len(centres)`` makes it exact.
+    ``groups = (tops, gptr, probe)`` searches in two levels: ``centres[gptr[g]:gptr[g + 1]]`` is the group of the int8
+    centre ``tops[g]``, and only the ``probe`` closest groups are ranked."""
+    if X.dtype != np.int8 or centres.dtype != np.int8 or not X.flags.c_contiguous:
+        raise TypeError("X and centres must be C-contiguous int8")
+    centres = np.ascontiguousarray(centres)
+    sc = Sketch(centres, R=1, tau=0.0, threads=threads)
+    if rows is not None:
+        rows = np.ascontiguousarray(rows, np.int64)
+        if len(rows) and (rows.min() < 0 or rows.max() >= len(X)):
+            raise ValueError("rows out of range")
+    st = gptr = None
+    probe = 0
+    if groups is not None:
+        tops, gptr, probe = groups
+        gptr = np.ascontiguousarray(gptr, np.int32)
+        if len(gptr) != len(tops) + 1 or gptr[0] != 0 or gptr[-1] != len(centres) or (np.diff(gptr) < 0).any():
+            raise ValueError("gptr does not partition the centres")
+        st = Sketch(np.ascontiguousarray(tops), R=1, tau=0.0, threads=threads)
+    nq = len(X) if rows is None else len(rows)
+    out = np.empty((nq, m), np.int32)
+    rc = lib().riayn_assign(X.ctypes.data, X.shape[0], X.shape[1], sketch.handle, None if rows is None else
+                            rows.ctypes.data, nq, centres.ctypes.data, len(centres), sc.handle, m, shortlist, threads,
+                            out.ctypes.data, _h(st), None if gptr is None else gptr.ctypes.data, probe)
+    if rc != 0:
+        raise RuntimeError(f"riayn_assign failed ({rc})")
+    return out
+
+
+def leaves(X: np.ndarray, pool, params: NativeParams, ptr: np.ndarray, points: np.ndarray, rank: "Sketch") -> dict:
+    """Add the leaf kNN of caller-given cells (cell l = points[ptr[l]:ptr[l + 1]]) to ``pool`` (in place):
+    Hamming ranking and exact rerank of the ``c_leaf`` closest per row, as ``forest`` does in its own leaves."""
+    ids, sims, flags = pool
+    _check_pool(ids, sims, flags, X.shape[0])
+    ptr, points = np.ascontiguousarray(ptr, np.int64), np.ascontiguousarray(points, np.int32)
+    if ptr[0] != 0 or ptr[-1] != len(points) or (np.diff(ptr) < 0).any() or points.min() < 0 \
+            or points.max() >= X.shape[0]:
+        raise ValueError("ptr/points do not describe cells of rows of X")
+    data, code = _data(X)
+    st = _Stats()
+    rc = lib().riayn_leaves(data, code, X.shape[0], X.shape[1], C.byref(params._c()), ptr.ctypes.data, len(ptr) - 1,
+                            points.ctypes.data, _h(rank), ids.ctypes.data, sims.ctypes.data, flags.ctypes.data,
+                            ids.shape[1], C.byref(st))
+    if rc != 0:
+        raise RuntimeError(f"riayn_leaves failed ({rc})")
     return _stats(st)
 
 

@@ -1,0 +1,78 @@
+diff --git a/src/build.cpp b/src/build.cpp
+index 47997c9..2549e6c 100644
+--- a/src/build.cpp
++++ b/src/build.cpp
+@@ -1661,6 +1661,27 @@ ForestGraph build_dense_graph(const f32 *X, i64 n, int d, int metric,
+     }
+     heap.clear(); heap.shrink_to_fit();
+     for (i64 p = 0; p < n; p++) cand_edges += (i64)rows[(size_t)p].size();
++    /* RIAYN patch: write each point's nearest FG_DUMP_K candidates BEFORE the prune (u32 n, u32 K, n*K int32,
++     * -1 padded, best first) and stop there. */
++    if (const char *dump = getenv("FG_DUMP_CANDS")) {
++        const int K = getenv("FG_DUMP_K") ? atoi(getenv("FG_DUMP_K")) : 15;
++        printf("  DUMP leaders+assign %.3f s  all-pairs %.3f s  sort %.3f s  dist leaders %lld  dist pairs %lld  max leaf %lld\n",
++               fg.t_trees, fg.t_harvest, wall() - t0, (long long)nd_lead, (long long)nd_s1, (long long)lmax);
++        FILE *df = fopen(dump, "wb");
++        if (!df) { fprintf(stderr, "[FATAL] cannot write %s\n", dump); exit(2); }
++        u32 hd[2] = {(u32)n, (u32)K};
++        fwrite(hd, 4, 2, df);
++        std::vector<i32> out((size_t)K);
++        for (i64 p = 0; p < n; p++) {
++            const std::vector<i32> &row = rows[(size_t)p];
++            for (int i = 0; i < K; i++) out[(size_t)i] = i < (int)row.size() ? row[(size_t)i] : -1;
++            fwrite(out.data(), 4, (size_t)K, df);
++        }
++        fclose(df);
++        fflush(stdout);
++        if (getenv("FG_DUMP_EXIT")) exit(0);
++        t0 = wall();
++    }
+     }   /* end of the CPU candidate path */
+     t0 = wall();
+     CSR cand;
+diff --git a/src/main.cpp b/src/main.cpp
+index 827a988..4abdc0e 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -372,13 +372,12 @@ int main(int argc, char **argv) {
+     int gold_k = 0;
+ 
+     if (data) {
+-        NpyArray ax = npy_load(data), aq = npy_load(queries);
++        NpyArray ax = npy_load(data, &X), aq = npy_load(queries);
+         if (ax.descr != "<f4" || aq.descr != "<f4") {
+             fprintf(stderr, "[FATAL] data/queries must be float32\n"); exit(2);
+         }
+         n = ax.rows; d = (int)ax.cols; nq = aq.rows;
+         if ((int)aq.cols != d) { fprintf(stderr, "[FATAL] dim mismatch\n"); exit(2); }
+-        X.assign(ax.f32p(), ax.f32p() + (size_t)n * d);
+         Q.assign(aq.f32p(), aq.f32p() + (size_t)nq * d);
+         if (metric == METRIC_COSINE) {
+             normalize_rows(X.data(), n, d);
+diff --git a/src/npy.hpp b/src/npy.hpp
+index dd7df81..f539206 100644
+--- a/src/npy.hpp
++++ b/src/npy.hpp
+@@ -51,7 +51,8 @@ static inline std::string npy_field(const std::string &h, const std::string &key
+     return h.substr(p, e - p);
+ }
+ 
+-static inline NpyArray npy_load(const char *path) {
++/* RIAYN patch: with `into`, a float32 payload is read straight into that vector (no second copy). */
++static inline NpyArray npy_load(const char *path, std::vector<float> *into = nullptr) {
+     NpyArray a;
+     FILE *f = fopen(path, "rb");
+     if (!f) { fprintf(stderr, "[FATAL] cannot open %s\n", path); exit(2); }
+@@ -103,8 +104,10 @@ static inline NpyArray npy_load(const char *path) {
+     if (!esz) { fprintf(stderr, "[FATAL] %s: unsupported dtype %s\n", path, a.descr.c_str()); exit(2); }
+ 
+     size_t nbytes = (size_t)a.rows * (size_t)a.cols * (size_t)esz;
+-    a.bytes.resize(nbytes);
+-    if (nbytes && fread(a.bytes.data(), 1, nbytes, f) != nbytes) {
++    void *dst;
++    if (into && a.descr == "<f4") { into->resize(nbytes / 4); dst = into->data(); }
++    else { a.bytes.resize(nbytes); dst = a.bytes.data(); }
++    if (nbytes && fread(dst, 1, nbytes, f) != nbytes) {
+         fprintf(stderr, "[FATAL] %s: truncated data\n", path); exit(2);
+     }
+     fclose(f);

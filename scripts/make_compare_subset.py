@@ -29,18 +29,24 @@ t0 = time.perf_counter()
 with h5py.File(src, "r") as f:
     N, d = f["train"].shape
     keep = np.sort(rng.choice(N, size=n, replace=False))
-    with h5py.File(out / f"{name}.h5", "w") as g:
-        dst = g.create_dataset("train", shape=(n, d), dtype=np.float16)
-        g.attrs["source"] = src.name
-        g.create_dataset("source_rows", data=keep.astype(np.int64))
-        B, w = 1 << 18, 0
-        for s in range(0, N, B):
-            e = min(N, s + B)
-            sel = keep[(keep >= s) & (keep < e)] - s
-            if len(sel):
-                dst[w:w + len(sel)] = f["train"][s:e][sel]
-                w += len(sel)
-        assert w == n
+    done = False
+    if (out / f"{name}.h5").exists():      # an earlier run already wrote exactly these rows (e.g. it died in the gold)
+        with h5py.File(out / f"{name}.h5", "r") as g:
+            done = bool(g.attrs.get("complete", False)) and np.array_equal(g["source_rows"][:], keep)
+    if not done:
+        with h5py.File(out / f"{name}.h5", "w") as g:
+            dst = g.create_dataset("train", shape=(n, d), dtype=np.float16)
+            g.attrs["source"] = src.name
+            g.create_dataset("source_rows", data=keep.astype(np.int64))
+            B, w = 1 << 18, 0
+            for s in range(0, N, B):
+                e = min(N, s + B)
+                sel = keep[(keep >= s) & (keep < e)] - s
+                if len(sel):
+                    dst[w:w + len(sel)] = f["train"][s:e][sel]
+                    w += len(sel)
+            assert w == n
+            g.attrs["complete"] = True
 print(f"subset {n} x {d} written in {time.perf_counter() - t0:.1f}s")
 
 (out / "config.json").write_text(json.dumps({"task": "task1", "data": "train", "k": K, "dataset_name": name,
@@ -52,7 +58,7 @@ with h5py.File(out / f"{name}.h5", "r") as g:
     Q = g["train"][q_ids].astype(np.float32)
     best_s = np.full((n_gold, K + 1), -np.inf, np.float32)
     best_i = np.full((n_gold, K + 1), -1, np.int64)
-    B = 1 << 16
+    B = min(1 << 16, 100_000_000 // n_gold)   # keeps the score blocks under ~3 GB
     for s in range(0, n, B):
         X = g["train"][s:min(n, s + B)].astype(np.float32)
         S = Q @ X.T

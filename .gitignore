@@ -249,3 +249,6 @@ docs/report/*.synctex.gz
 
 # Native build output
 cpp/build/
+
+# Third-party papers (not ours to redistribute)
+docs/related_work/pdf/

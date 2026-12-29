@@ -151,7 +151,7 @@ std::vector<Leaf> make_partition(const Data& D, const Sketches* part, int replic
 
 }  // namespace
 
-RIAYN_API int riayn_version() { return 13; }
+RIAYN_API int riayn_version() { return 15; }
 
 RIAYN_API void* riayn_sketch_create(const void* X, int dtype, int64_t n, int d, int R, float tau, float scale,
                                     int shared, uint64_t seed, int threads, double* seconds) {
@@ -216,6 +216,108 @@ RIAYN_API int riayn_forest(const void* X, int dtype, int64_t n, int d, const Ria
         }
         pool.sort_rows();
         if (st) *st = s;
+        return 0;
+    } catch (const std::exception&) {
+        return -1;
+    }
+}
+
+// Leaf kNN on cells given by the caller (cell l = points[ptr[l] .. ptr[l+1])), e.g. a k-means cover: Hamming
+// ranking + exact products for the c_leaf closest of each row, as in riayn_forest with a rank sketch.
+RIAYN_API int riayn_leaves(const void* X, int dtype, int64_t n, int d, const RiaynParams* p, const int64_t* ptr,
+                           int64_t n_cells, const int32_t* points, const void* rank, int32_t* ids, float* sims,
+                           uint8_t* flags, int K, RiaynStats* st) {
+    try {
+        set_threads(p->threads);
+        const auto* Rk = static_cast<const Sketches*>(rank);
+        if (!Rk || Rk->bits_all() >= 65535) return -4;
+        std::vector<Leaf> leaves((size_t)n_cells);
+        for (int64_t l = 0; l < n_cells; ++l) {
+            if (ptr[l + 1] - ptr[l] >= 65535) return -4;   // uint16 positions in the leaf kernel
+            leaves[(size_t)l].assign(points + ptr[l], points + ptr[l + 1]);
+        }
+        Data D{X, dtype, n, d};
+        Pool pool(n, K, ids, sims, flags);
+        RiaynStats s{};
+        const double t0 = now();
+        const LeafStats ls = leaf_knn_rerank(D, *Rk, leaves, p->c_leaf, pool);
+        pool.sort_rows();
+        s.seconds_leaves = now() - t0;
+        s.updates = ls.inserted;
+        s.exact = ls.exact;
+        s.hamming = ls.hamming;
+        s.n_leaves = n_cells;
+        s.leaf_points = ptr[n_cells];
+        if (st) *st = s;
+        return 0;
+    } catch (const std::exception&) {
+        return -1;
+    }
+}
+
+// Exact int8 dot product of two rows (codes clipped to +-127), as Data::dot_i8 but across arrays; d multiple of 32.
+static inline int32_t dot_i8_rows(const int8_t* a, const int8_t* b, int d) {
+    const __m256i ones = _mm256_set1_epi16(1);
+    __m256i acc = _mm256_setzero_si256();
+    for (int k = 0; k < d; k += 32) {
+        const __m256i x = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(a + k));
+        const __m256i y = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(b + k));
+        acc = _mm256_add_epi32(acc, _mm256_madd_epi16(_mm256_maddubs_epi16(_mm256_abs_epi8(x), _mm256_sign_epi8(y, x)),
+                                                      ones));
+    }
+    alignas(32) int32_t t[8];
+    _mm256_store_si256(reinterpret_cast<__m256i*>(t), acc);
+    return t[0] + t[1] + t[2] + t[3] + t[4] + t[5] + t[6] + t[7];
+}
+
+// The m nearest of L int8 centres for the rows idx[0..nq) of X (all rows if idx is NULL), best first: Hamming
+// shortlist on the sign sketches, then exact int8 products, as the forest does with its leaders.
+// Two levels if stop != NULL: the centres are grouped, group g being rows gptr[g]..gptr[g+1], stop holds one sketch per
+// group, and only the groups with the `probe` closest sketches are ranked (more if they hold too few centres).
+RIAYN_API int riayn_assign(const int8_t* X, int64_t n, int d, const void* sx, const int64_t* idx, int64_t nq,
+                           const int8_t* cen, int L, const void* sc, int m, int shortlist, int threads, int32_t* out,
+                           const void* stop, const int32_t* gptr, int probe) {
+    try {
+        const auto *A = static_cast<const Sketches*>(sx), *B = static_cast<const Sketches*>(sc),
+                   *G = static_cast<const Sketches*>(stop);
+        if (G && (G->words_all() != A->words_all() || gptr[0] != 0 || gptr[G->n] != L)) return -4;
+        if (d % 32 || L >= 65536 || m > L || A->words_all() != B->words_all() || A->n != n || B->n != L) return -4;
+        set_threads(threads);
+        const int W = A->words_all(), sl = std::min(L, std::max(m, shortlist));
+#pragma omp parallel
+        {
+            const int T = G ? (int)G->n : 0;
+            std::vector<int32_t> h((size_t)std::max(L, T));
+            std::vector<uint32_t> key((size_t)L), gk((size_t)T);
+            std::vector<std::pair<int32_t, int32_t>> best((size_t)sl);
+#pragma omp for schedule(static)
+            for (int64_t i = 0; i < nq; ++i) {
+                const int64_t p = idx ? idx[i] : i;
+                int nc = 0;
+                auto scan = [&](int lo, int hi) {
+                    hamming_block(A->code(p), 1, B->code(lo), hi - lo, W, h.data(), hi - lo);
+                    for (int l = lo; l < hi; ++l) key[nc++] = ((uint32_t)h[l - lo] << 16) | (uint32_t)l;
+                };
+                if (!G) {
+                    scan(0, L);
+                } else {
+                    hamming_block(A->code(p), 1, G->code(0), T, W, h.data(), T);
+                    for (int g = 0; g < T; ++g) gk[g] = ((uint32_t)h[g] << 16) | (uint32_t)g;
+                    std::sort(gk.begin(), gk.end());
+                    for (int t = 0; t < T && (t < probe || nc < sl); ++t) {
+                        const int g = (int)(gk[t] & 0xFFFF);
+                        if (gptr[g + 1] > gptr[g]) scan(gptr[g], gptr[g + 1]);
+                    }
+                }
+                if (sl < nc) std::nth_element(key.begin(), key.begin() + sl, key.begin() + nc);
+                for (int t = 0; t < sl; ++t) {
+                    const int l = (int)(key[t] & 0xFFFF);
+                    best[t] = {-dot_i8_rows(X + p * d, cen + (int64_t)l * d, d), l};
+                }
+                std::partial_sort(best.begin(), best.begin() + m, best.end());
+                for (int j = 0; j < m; ++j) out[i * m + j] = best[j].second;
+            }
+        }
         return 0;
     } catch (const std::exception&) {
         return -1;

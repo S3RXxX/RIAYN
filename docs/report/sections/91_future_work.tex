@@ -7,8 +7,9 @@
   \item Re-run the comparison on a larger machine with the full 6.35M set, for all three methods.
   \item Reduce the cost of each exact comparison, which is the real bottleneck: shorter codes for refinement, or
         a two-stage int4/int8 product.
-  \item Use sequential testing, for example an always-valid confidence sequence~\cite{howard2021confseq}, so that
-        checking after every chunk does not inflate the risk of stopping early.
+  \item Put the betting rule of \cref{sec:p2-bet} in RIAYN's code as an optional mode, and reduce the cost
+        of the exact sample it needs at 2M points. Confidence sequences~\cite{howard2021confseq} are an alternative when recall can
+        decrease between checks.
 \end{itemize}
 
 \paragraph{Across parts.}
@@ -16,6 +17,7 @@
   \item Add a beam-polish phase to RIAYN (\cref{sec:p1-construct}). The stopping rule would choose between more
         NN-descent and gated beam rounds as their marginal gain per second changes, aiming at targets above 0.85
         that NN-descent alone does not reach.
-  \item Use the stopping rule's sample to certify the recall of beam-search indexes (\cref{part:beam}), and
-        compare it with SOLO's computed recall~\cite{chavez2026solo} (\cref{part:chavez}).
+  \item Use the stopping rule's sample to certify the recall of beam-search indexes (\cref{part:beam}).
+  \item Tune RIAYN with $k$-means cells (\cref{sec:p2-dense}) on held-out data, repeat it with more seeds, and run it on
+        the full 6.35M set.
 \end{itemize}
