@@ -1,12 +1,13 @@
-"""E6: do the findings of E1-E3 hold at 2M points? (10,000 random query points with exact neighbours; one seed)
+"""E6: do the findings of E1-E3 hold at 2M points? (10,000 random query points with exact neighbours)
 
 1. Accounting of the leaf stage: coverage and filter loss, for two forests.
 2. The stall: NN-descent to convergence for three rules, and the share of missing pairs with no common neighbour.
 3. The sample: seconds to compute it for m = 300/1000/3000, and the stopping rules replayed on the real trajectory
    (samples drawn from the 10,000 points, per-point recall against the int8-exact neighbours as in E3).
 
-    python scripts/chavez/e6_scale.py         # results/chavez/e6_{account,arms,cost,stop}.csv
+    python scripts/chavez/e6_scale.py [seed]  # default 42; other seeds skip the timing and add rows to results/chavez/e6_{account,arms,cost,stop}.csv
 """
+import sys
 import time
 
 import numpy as np
@@ -15,6 +16,18 @@ import pandas as pd
 from common import CACHE, K, OUT, THREADS, cover, found, leaves_of, load_set, membership, native, pairs_per_point, params
 
 TARGET, ALPHA = 0.8, 0.05
+SEED = int(sys.argv[1]) if len(sys.argv) > 1 else 42
+
+
+def save(rows, name):
+    """Replace this seed's rows in results/chavez/e6_<name>.csv."""
+    f = OUT / f"e6_{name}.csv"
+    new = pd.DataFrame(rows).assign(seed=SEED)
+    if f.exists():
+        old = pd.read_csv(f)
+        old = old if "seed" in old else old.assign(seed=42)
+        new = pd.concat([old[old.seed != SEED], new])
+    new.to_csv(f, index=False)
 
 
 def neighbours(ids, need):
@@ -82,11 +95,12 @@ def main():
     n = len(Q)
     print(f"loaded {n} in {time.perf_counter() - t0:.0f}s", flush=True)
 
-    cost = [dict(m=m, prefilter=L, seconds=min(native.SampleStop(Q, K, m=m, seed=s, threads=THREADS, sketch=sign,
+    cost = [] if SEED != 42 else [dict(m=m, prefilter=L, seconds=min(native.SampleStop(Q, K, m=m, seed=s, threads=THREADS, sketch=sign,
                                                                  prefilter=L).seconds for s in range(1 if L == 0 else 2)))
             for m in (300, 1000, 3000) for L in (2000, 0)]
-    pd.DataFrame(cost).to_csv(OUT / "e6_cost.csv", index=False)
-    print(pd.DataFrame(cost).to_string(), flush=True)
+    if cost:
+        pd.DataFrame(cost).to_csv(OUT / "e6_cost.csv", index=False)
+        print(pd.DataFrame(cost).to_string(), flush=True)
 
     f = CACHE / "wiki2m_gold8.npy"
     if not f.exists():
@@ -96,9 +110,9 @@ def main():
 
     acc = []
     for fo in ("3,2,1", "4,2,1"):
-        M = membership(leaves_of(Q, sign, 42, fanout=fo), n)
+        M = membership(leaves_of(Q, sign, SEED, fanout=fo), n)
         cov = cover(M, q, gold).mean()
-        p, P, _ = params(42, fanout=fo)
+        p, P, _ = params(SEED, fanout=fo)
         pool = native.new_pool(n, P)
         native.forest(Q, pool, p, part=sign, rank=sign)
         r = found(pool[0][q, :K], gold).mean()
@@ -106,11 +120,11 @@ def main():
                         pairs=pairs_per_point(np.bincount(M[M >= 0]), n)))
         print(acc[-1], flush=True)
         del M, pool
-    pd.DataFrame(acc).to_csv(OUT / "e6_account.csv", index=False)
+    save(acc, "account")
 
     arms = []
     for arm, smp, gate in (("base", 8, True), ("no gate", 8, False), ("sample 20", 20, True)):
-        p, P, CH = params(42, sample=smp, reverse=smp)
+        p, P, CH = params(SEED, sample=smp, reverse=smp)
         pool = native.new_pool(n, P)
         native.forest(Q, pool, p, part=sign, rank=sign)
         R, S, step, exact = [], [], [], 0
@@ -135,10 +149,10 @@ def main():
         arms.append(dict(arm=arm, iterations=it + 1, **stall(pool, q, gold)))
         print({k: round(float(v), 4) if not isinstance(v, str) else v for k, v in arms[-1].items()},
               f"{time.perf_counter() - t0:.0f}s", flush=True)
-        pd.DataFrame(arms).to_csv(OUT / "e6_arms.csv", index=False)
+        save(arms, "arms")
         if arm == "base":
             rows = replay(np.array(R), np.array(step), np.array(S), np.random.default_rng(0))
-            pd.DataFrame(rows).to_csv(OUT / "e6_stop.csv", index=False)
+            save(rows, "stop")
             print(pd.DataFrame(rows).round(4).to_string(), flush=True)
 
 

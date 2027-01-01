@@ -10,6 +10,7 @@ extra time RIAYN needs for codes, sketch and sample. Recall is official (float g
 
     python scripts/chavez/e5_builders.py dev200k|wiki2m dense  [L:m[:iters[:top:probe]] ...]
     python scripts/chavez/e5_builders.py dev200k|wiki2m hybrid [L:m[:iters[:c_leaf[:probe]]] ...]  # also runs riayn
+    FIRST_SEED=100 REPEATS=10 TAG=confirm python scripts/chavez/e5_builders.py ...   # settings fixed, new seeds
     python scripts/chavez/e5_builders.py dev200k ending L:m    # the finished graph: what the ending removes
 """
 import os
@@ -53,7 +54,7 @@ def npy_inputs(name):
     return X
 
 
-def run_fg(name, L, m, it, top=0, probe=0, C=20, full=False):
+def run_fg(name, L, m, it, top=0, probe=0, C=20, full=False, seed=None):
     X = npy_inputs(name)
     dump, graph = WORK / "cands.bin", WORK / "graph.bin"
     env = {**os.environ, "FG_DUMP_CANDS": str(dump), "FG_DUMP_K": str(K), "OMP_NUM_THREADS": str(THREADS)}
@@ -61,7 +62,7 @@ def run_fg(name, L, m, it, top=0, probe=0, C=20, full=False):
         env["FG_DUMP_EXIT"] = "1"
     cmd = [str(FG), "--data", str(X), "--queries", str(WORK / "q.npy"), "--gold", str(WORK / "g.npy"), "--dense", str(L),
            "--dense-m", str(m), "--dense-C", str(C), "--dense-kmeans", str(it), "--dense-prune", "1", "--threads",
-           str(THREADS), "--ef", "64"] + (["--dense-top", str(top), "--dense-probe", str(probe)] if top else []) + (["--dump-graph", str(graph)] if full else [])
+           str(THREADS), "--ef", "64"] + (["--seed", str(seed)] if seed is not None else []) + (["--dense-top", str(top), "--dense-probe", str(probe)] if top else []) + (["--dump-graph", str(graph)] if full else [])
     r = subprocess.run(cmd, env=env, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(r.stdout[-500:] + r.stderr[-500:])
@@ -82,8 +83,9 @@ def dense(name, grid):
             q, gold = f["queries"][:], f["knns"][:].astype(np.int32)
     rows = []
     for L, m, it, top, probe in grid:
-        for rep in range(REPEATS if name == "dev200k" else 1):
-            (t1, t2, t3, d1, d2), P, _, _ = run_fg(name, L, m, it, top, probe)
+        for rep in range(REPEATS if name == "dev200k" or "REPEATS" in os.environ else 1):
+            (t1, t2, t3, d1, d2), P, _, _ = run_fg(name, L, m, it, top, probe,
+                                                   seed=int(os.environ["FIRST_SEED"]) + rep if "FIRST_SEED" in os.environ else None)
             rows.append(dict(method="dense", L=L, m=m, iters=it, top=top, probe=probe, rep=rep, leaders_s=t1, pairs_s=t2, sort_s=t3,
                              seconds=t1 + t2 + t3, pairs=d2 / len(P), leader_products=d1 / len(P),
                              recall=found(P[q], gold).mean()))
@@ -143,9 +145,11 @@ def hybrid(name, grid):
         print({k: round(float(v), 3) if isinstance(v, (float, np.floating)) else v for k, v in row.items()}, flush=True)
         save(rows, name, os.environ.get("TAG", "hybrid"))
 
-    for rep in range(REPEATS if name == "dev200k" else 2):
+    first = int(os.environ.get("FIRST_SEED", 42))
+
+    def run_riayn(rep):
         for c in riayn_c:
-            p, P, CH = params(42 + rep, c_leaf=c)
+            p, P, CH = params(first + rep, c_leaf=c)
             pool = native.new_pool(n, P)
             t0 = time.perf_counter()
             st = native.forest(Q, pool, p, part=sign, rank=sign)
@@ -153,10 +157,12 @@ def hybrid(name, grid):
             refine(pool, p, CH, dict(method="riayn", L=0, m=0, iters=0, c_leaf=c, probe=0, rep=rep, pairs=st["hamming"] / n,
                                      leaders_s=st["seconds_partition"], pairs_s=st["seconds_leaves"],
                                      exact=st["exact"] / n), t)
+
+    def run_hybrid(rep):
         for L, m, it, c, pr in grid:
-            p, P, CH = params(42 + rep, c_leaf=c)
+            p, P, CH = params(first + rep, c_leaf=c)
             t0 = time.perf_counter()
-            M, sec = fast_kmeans_cells(Q, sign, L, m, it, 42 + rep, probe=pr)
+            M, sec = fast_kmeans_cells(Q, sign, L, m, it, first + rep, probe=pr)
             ptr, pts = csr_cells(M, L)
             t1 = time.perf_counter()
             pool = native.new_pool(n, P)
@@ -166,6 +172,12 @@ def hybrid(name, grid):
             refine(pool, p, CH, dict(method="hybrid", L=L, m=m, iters=it, c_leaf=c, probe=pr, rep=rep, leaders_s=t1 - t0,
                                      coverage=cover(M, q, gold).mean(),
                                      pairs_s=st["seconds_leaves"], pairs=st["hamming"] / n, exact=st["exact"] / n), t)
+
+    for rep in range(REPEATS if name == "dev200k" or "REPEATS" in os.environ else 2):
+        if "FIRST_SEED" in os.environ:             # confirmation runs: a new sample for every seed, alternating order
+            stop = native.SampleStop(Q, K, m=300, z=1.645, seed=first + rep, threads=THREADS, sketch=sign, prefilter=2000)
+        for run in (run_riayn, run_hybrid)[::-1 if "FIRST_SEED" in os.environ and rep % 2 else 1]:
+            run(rep)
     df = pd.DataFrame(rows)
     print(df.groupby(["method", "L", "m", "iters", "c_leaf", "probe"]).mean(numeric_only=True).round(3).to_string())
 

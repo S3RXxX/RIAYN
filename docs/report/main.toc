@@ -59,17 +59,17 @@
 \contentsline {paragraph}{Determinism.}{23}{section*.27}%
 \contentsline {section}{\numberline {18}Dense as a Task~1 builder}{23}{section.18}%
 \contentsline {section}{\numberline {19}Which neighbours are missed}{24}{section.19}%
-\contentsline {paragraph}{Hard points have unconnected neighbours.}{24}{section*.28}%
+\contentsline {paragraph}{Hard points have unconnected neighbours.}{25}{section*.28}%
 \contentsline {section}{\numberline {20}Knowing the recall}{25}{section.20}%
 \contentsline {subsection}{\numberline {20.1}Is SOLO's certificate the same as RIAYN's stopping rule?}{25}{subsection.20.1}%
 \contentsline {subsection}{\numberline {20.2}A stopping rule with a finite-sample guarantee}{25}{subsection.20.2}%
 \contentsline {paragraph}{Claim.}{25}{section*.29}%
-\contentsline {paragraph}{Proof.}{25}{section*.30}%
+\contentsline {paragraph}{Proof.}{26}{section*.30}%
 \contentsline {paragraph}{Do the conditions hold?}{26}{section*.31}%
 \contentsline {paragraph}{Result.}{26}{section*.32}%
 \contentsline {paragraph}{Cost of the sample.}{26}{section*.33}%
 \contentsline {subsection}{\numberline {20.3}Convergence is not recall}{26}{subsection.20.3}%
-\contentsline {subsection}{\numberline {20.4}Confidence for each point}{26}{subsection.20.4}%
+\contentsline {subsection}{\numberline {20.4}Confidence for each point}{27}{subsection.20.4}%
 \contentsline {section}{\numberline {21}Do the findings hold at 2M points?}{27}{section.21}%
 \contentsline {section}{\numberline {22}What transfers to RIAYN and Task~1}{28}{section.22}%
 \contentsline {section}{\numberline {23}Limitations}{28}{section.23}%

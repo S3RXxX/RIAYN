@@ -25,13 +25,13 @@ Report chapter: `docs/report/sections/chavez/chavez.tex`. Code: `scripts/chavez/
 
 ## Dense, cells and 2M (E4-E6)
 
-- k-means cells cover far more true pairs than the forest at equal pairs. Inside RIAYN: 20.7 s against 22.9 s at 2M
-  (two runs each, settings chosen on the same data).
+- k-means cells cover far more true pairs than the forest at equal pairs. Inside RIAYN: 21.3 s against 24.0 s at 2M
+  (10 paired seeds, all won; settings fixed beforehand but chosen on the same data).
 - The centres need a two-level search at 2M; a flat one makes the hybrid slower than RIAYN.
-- Dense alone: 93 s at 2M for recall 0.8. Its ending cuts recall@15 from 0.815 to 0.513 (200k).
-- Betting rule at 2M: 300 points are not enough (35% of replays not stopped after 6 iterations); 1000 are.
+- Dense alone: 94 s at 2M for recall 0.8. Its ending cuts recall@15 from 0.815 to 0.513 (200k).
+- Betting rule at 2M: 300 points are not enough (31% of replays not stopped after 6 iterations); 1000 are.
 
 ## Still open
 
-- The hybrid with more seeds, settings chosen on held-out data, and the full 6.35M set.
+- The hybrid on other data and on the full 6.35M set.
 - The betting rule is replayed, not implemented in RIAYN.

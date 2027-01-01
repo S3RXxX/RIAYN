@@ -9,15 +9,16 @@ each built on an older idea. They are search indexes, and Task~1 asks for a $k$N
 what they teach about \emph{building} such a graph, with RIAYN (\cref{part:riayn}) as the test case. It has four
 findings:
 \begin{itemize}[leftmargin=*]
-  \item \emph{Where recall is won.} SOLO's way of accounting for recall applies exactly to RIAYN's first two
-        stages. The partition is the main limit there, not the Hamming filter (\cref{sec:p2-where}).
+  \item \emph{Where recall is won.} SOLO's identity between recall and coverage applies to RIAYN's partition,
+        and the Hamming filter enters as a measured loss. The partition is the main limit, not the filter
+        (\cref{sec:p2-where}).
   \item \emph{Better cells.} Dense's $k$-means cells cover far more true pairs than RIAYN's forest for the same number
-        of comparisons. Used inside RIAYN they shorten the build by 10\% at 2M points. Dense itself takes four times
+        of comparisons. Used inside RIAYN they shorten the build by 11\% at 2M points. Dense itself takes four times
         as long as RIAYN (\cref{sec:p2-dense}).
   \item \emph{Which neighbours are missed.} NN-descent stalls on points whose neighbours are not neighbours of each
         other, the same property that Ch\'avez finds makes a data set expensive for Dense (\cref{sec:p2-who}).
-  \item \emph{Knowing the recall.} SOLO's certificate and RIAYN's stopping rule use the same sample for different
-        questions. The rule can be given a finite-sample guarantee over the whole run (\cref{sec:p2-know}).
+  \item \emph{Knowing the recall.} SOLO's certificate and RIAYN's stopping rule use the same kind of sample for
+        different questions. The rule can be given a finite-sample guarantee over the whole run (\cref{sec:p2-know}).
 \end{itemize}
 The detailed experiments use the 200k set. \Cref{sec:p2-scale} repeats the main ones at 2M points.
 
@@ -44,9 +45,12 @@ $n$. A query votes for the objects that share sample points with it, and the bes
 
 \paragraph{SOLO: replace the vote by a scan.}
 SOLO~\cite{chavez2026solo} keeps that representation and drops the vote: it scans the selected lists in full, with
-the true distance. A true neighbour is then returned exactly when it shares a list with the query. Recall therefore
-equals a \emph{coverage}, the fraction of (query, true neighbour) pairs that share a list. Coverage can be computed
-from the stored lists for every setting, before any query is served.
+the true distance. Lists that are too long are split by the same method, and the fast versions screen with 8-bit or
+4-bit codes before computing true distances. Up to ties, a true neighbour is then returned exactly when it shares a
+list with the query, provided the screen drops none. Recall therefore equals a \emph{coverage}, the fraction of
+(query, true neighbour) pairs that share a list. Given the exact neighbours of a sample of queries, one built index
+yields the coverage of all its query-time settings (lists per object and lists read per query) before any of them is
+served.
 
 \paragraph{Two related results.}
 Ch\'avez's study of search-based construction~\cite{chavez2026wall} measures evaluations made one random access at
@@ -99,8 +103,10 @@ under Ubuntu.
 
 \section{Where recall is won and lost}\label{sec:p2-where}
 
-SOLO's argument holds for any method that compares all pairs inside its cells: a true neighbour is found exactly
-when the two points share a cell. RIAYN then adds a loss and a gain:
+SOLO states its identity for its own lists. We extend the argument to any method that compares all pairs inside its
+cells with the true similarity: up to ties, a true neighbour is found exactly when the two points share a cell. RIAYN
+then adds a loss and a gain. SOLO subtracts the loss of a lossy screen in the same way; the gain has no counterpart
+there:
 \begin{equation}
   \text{recall} \;=\; \underbrace{\text{coverage}}_{\text{partition}}
   \;-\; \underbrace{\text{filter loss}}_{\text{Hamming top 8}}
@@ -195,23 +201,24 @@ centres with RIAYN's cheap routing (a Hamming shortlist, then exact int8 product
     \midrule
     200k & Dense, 400 cells, $m=2$                       & 1,156 &  3.4 &  4.8 & 0.818 \\
          & Dense, 286 cells, $m=2$                       & 1,620 &  2.2 &  4.1 & 0.841 \\
-         & RIAYN, forest                                 &   812 &  0.5 &  1.9 & 0.814 \\
-         & hybrid, 571 cells, $m=2$                      &   900 &  0.4 &  1.5 & 0.808 \\
-         & hybrid, 571 cells, $m=2$, two levels          &   898 &  0.3 &  1.4 & 0.806 \\
+         & RIAYN, forest                                 &   812 &  0.4 &  1.8 & 0.815 \\
+         & hybrid, 571 cells, $m=2$ $^\dagger$           &   900 &  0.4 &  1.5 & 0.808 \\
+         & hybrid, 571 cells, $m=2$, two levels          &   898 &  0.3 &  1.4 & 0.816 \\
     \addlinespace
-    2M   & Dense, 1,000 cells, $m=2$                     & 4,743 & 30.6 & 93.2 & 0.805 \\
-         & Dense, 2,857 cells, $m=3$, two levels         & 4,026 & 42.0 & 93.1 & 0.844 \\
-         & RIAYN, forest                                 &   840 &  5.7 & 22.9 & 0.806 \\
-         & hybrid, 5,714 cells, $m=2$                    &   961 & 25.1 & 42.3 & 0.807 \\
-         & hybrid, 5,714 cells, $m=2$, two levels        &   957 &  5.0 & 22.4 & 0.808 \\
-         & hybrid, 5,714 cells, $m=3$, two levels        & 2,124 &  5.1 & 20.7 & 0.812 \\
+    2M   & Dense, 1,000 cells, $m=2$                     & 4,733 & 30.9 & 94.8 & 0.811 \\
+         & Dense, 2,857 cells, $m=3$, two levels         & 4,073 & 41.3 & 94.1 & 0.844 \\
+         & RIAYN, forest                                 &   840 &  5.7 & 24.0 & 0.814 \\
+         & hybrid, 5,714 cells, $m=2$ $^\dagger$         &   961 & 25.1 & 42.3 & 0.807 \\
+         & hybrid, 5,714 cells, $m=2$, two levels $^\dagger$ &   957 &  5.0 & 22.4 & 0.808 \\
+         & hybrid, 5,714 cells, $m=3$, two levels        & 2,125 &  5.1 & 21.3 & 0.817 \\
     \bottomrule
   \end{tabular}
   \caption{Time to build a graph with recall of at least 0.8, 8 threads. ``Cells'' is the time to form the partition,
     ``all'' the whole build. Neither includes reading the data, nor, for RIAYN and the hybrid, encoding and the
     stopping rule's sample (\SI{0.15}{s} at 200k, \SI{1.2}{s} at 2M). Dense uses 3 $k$-means iterations, as does the
-    hybrid; the hybrid keeps 24 candidates per point and cell instead of 8. Means of three runs at 200k and two at 2M,
-    where Dense was run once. Source: \repo{results/chavez/e5_*.csv}.}
+    hybrid; the hybrid keeps 24 candidates per point and cell instead of 8. RIAYN and the hybrid without $\dagger$ are
+    means over 10 new seeds, each with its own sample; Dense over three runs. Rows with $\dagger$ come from the earlier
+    search for settings (three runs at 200k, two at 2M). Source: \repo{results/chavez/e5_*.csv}.}
   \label{tab:p2-dense}
 \end{table}
 
@@ -222,15 +229,18 @@ centres with RIAYN's cheap routing (a Hamming shortlist, then exact int8 product
         the rest.
   \item \emph{The ending must be skipped.} With 571 cells, the candidates have recall 0.815. The finished graph keeps
         0.513, with 29 edges per point.
-  \item \emph{$k$-means cells do help RIAYN.} The hybrid is 26\% faster than RIAYN at 200k (17\% in
-        another set of runs, with a flat search) and 10\% faster at 2M.
+  \item \emph{$k$-means cells do help RIAYN.} The hybrid is 22\% faster than RIAYN at 200k and 11\% faster at
+        2M, and it won all 10 paired builds at each size.
         Giving RIAYN's own forest a larger shortlist does not have this effect.
   \item \emph{The centres must be searched in two levels.} A flat search costs $n$ times the number of cells, which
         grows as $n^2$ for cells of fixed size. At 2M it takes \SI{25}{s} and makes the hybrid almost twice as slow as
         RIAYN. Grouping the centres, an option Dense also has, brings it to \SI{5}{s} for 0.01 of coverage.
 \end{itemize}
-The gain at 2M is \SI{2.2}{s} over two runs, and we chose the hybrid's settings on the same data. It is a promising
-change, not yet an established one. Dense's times include its own implementation choices, so they compare programs
+The settings were chosen in earlier runs and fixed before the 10 new seeds. At 2M the hybrid saves
+\SI{2.7}{s} per build (95\% confidence interval \SIrange{1.9}{3.5}{s}), at a mean recall of 0.817 against 0.814. Both
+steps used the same data set, so the gain on other data is unknown. One of the 10 RIAYN builds at 2M stopped at an
+official recall of 0.799, just below the target. This is a risk the stopping rule accepts (\cref{sec:p2-know}).
+Dense's times include its own implementation choices, so they compare programs
 and not only ideas.
 
 \section{Which neighbours are missed}\label{sec:p2-who}
@@ -288,8 +298,8 @@ They share an ingredient and answer different questions.
 \begin{itemize}[leftmargin=*]
   \item \emph{Both need exact neighbours for a sample.} SOLO's certificate needs one brute-force pass over a sample of
         queries. It does not avoid ground truth. It avoids \emph{serving} each setting to measure it.
-  \item \emph{SOLO predicts.} It gives the recall of every setting before any is run. This works because its lists are
-        fixed in advance.
+  \item \emph{SOLO predicts.} It gives the recall of every query-time setting before any is run. This works because the
+        objects it compares do not depend on earlier comparisons, and every object in the lists it reads is compared.
   \item \emph{RIAYN's rule observes.} It measures the graph as it is. It works for any construction, but only after
         the work is done.
 \end{itemize}
@@ -402,7 +412,7 @@ covers one neighbour, not 15.
 
 \section{Do the findings hold at 2M points?}\label{sec:p2-scale}
 
-We repeated the main measurements on the 2M subset of \cref{sec:setup}, with one build seed and recall measured on
+We repeated the main measurements on the 2M subset of \cref{sec:setup}, with three build seeds and recall measured on
 10,000 random points with exact neighbours (\cref{tab:p2-scale}).
 
 \begin{table}[t]
@@ -412,44 +422,45 @@ We repeated the main measurements on the 2M subset of \cref{sec:setup}, with one
     Base setting unless stated & 200k & 2M \\
     \midrule
     Coverage of the forest                        & 0.605 & 0.471 \\
-    Filter loss                                   & 0.102 & 0.049 \\
+    Filter loss                                   & 0.102 & 0.051 \\
     \addlinespace
     Recall at convergence                         & 0.880 & 0.840 \\
     \quad without the gate                        & 0.882 & 0.841 \\
-    \quad 20 sampled                              & 0.934 & 0.908 \\
+    \quad 20 sampled                              & 0.934 & 0.907 \\
     Missing pairs without a common neighbour      & 0.082 & 0.117 \\
     \addlinespace
-    Iterations until int8 recall is 0.8           & 2.25  & 3.50 \\
-    RIAYN's rule, 300 points: stops below 0.8     & 2.2\% & 4.5\% \\
-    Betting, 300 points: stops below 0.8          & 0.2\% & 0.6\% \\
-    Betting, 300 points: not stopped by iteration 6 & 0.0\% & 35\% \\
-    Betting, 1000 points: not stopped by iteration 6 & 0.0\% & 0.2\% \\
+    Iterations until int8 recall is 0.8           & 2.25  & 3.42 \\
+    RIAYN's rule, 300 points: stops below 0.8     & 2.2\% & 3.0\% \\
+    Betting, 300 points: stops below 0.8          & 0.2\% & 0.4\% \\
+    Betting, 300 points: not stopped by iteration 6 & 0.0\% & 31\% \\
+    Betting, 1000 points: not stopped by iteration 6 & 0.0\% & 0.1\% \\
     Sample of 300 points, prefilter / exact (s)   & 0.15 / 0.23 & 1.2 / 2.3 \\
     Sample of 1000 points, prefilter / exact (s)  & 0.51 / 0.77 & 4.1 / 7.9 \\
     \bottomrule
   \end{tabular}
-  \caption{The main measurements at both sizes. Betting uses $\lambda=0.5$. At 2M the rules were replayed on one
-    build, drawing samples from the 10,000 points. Source: \repo{results/chavez/e6_*.csv}.}
+  \caption{The main measurements at both sizes. Betting uses $\lambda=0.5$. At 2M the rules were replayed on
+    three builds, drawing samples from the 10,000 points. Source: \repo{results/chavez/e6_*.csv}.}
   \label{tab:p2-scale}
 \end{table}
 
 \begin{itemize}[leftmargin=*]
-  \item \emph{The partition matters even more.} Coverage falls to 0.47, and the partition now loses eleven times more
-        pairs than the filter. The pairs per point barely change (811 to 839), because leaf sizes do not grow.
+  \item \emph{The partition matters even more.} Coverage falls to 0.47, and the partition now loses ten times more
+        pairs than the filter. The pairs per point barely change (811 to 840), because leaf sizes do not grow.
   \item \emph{NN-descent stalls lower, for the same reason.} The gate is still harmless, most missing pairs still have
-        no common neighbour, and 20 sampled neighbours still raise the level, to 0.908.
+        no common neighbour, and 20 sampled neighbours still raise the level, to 0.907.
   \item \emph{The betting rule with 300 points is no longer enough.} Recall levels off at 0.84, too close to 0.8 for
-        such a small sample to prove the target: in 35\% of replays the rule had not stopped after 6 iterations. With
-        1000 points it almost always stops, 0.23 iterations after RIAYN's rule with 300, but the exact
+        such a small sample to prove the target: in 31\% of replays the rule had not stopped after 6 iterations. With
+        1000 points it almost always stops, 0.21 iterations after RIAYN's rule with 300, but the exact
         sample that the guarantee requires costs \SI{6.7}{s} more, about 30\% of the build. The guarantee is therefore
         cheap at 200k and expensive at 2M.
-  \item \emph{RIAYN's own rule stays within its nominal risk}, at 4.5\% against 5\%, but with little margin.
+  \item \emph{RIAYN's own rule stays within its nominal 5\% risk}: it stopped too early in 2.1\%, 2.5\% and 4.5\% of the
+        replays of the three builds.
 \end{itemize}
 
 \section{What transfers to RIAYN and Task~1}\label{sec:p2-transfer}
 
 \begin{enumerate}[leftmargin=*]
-  \item \emph{Improve the partition before the filter.} It loses 4 to 11 times more pairs. $k$-means cells with a
+  \item \emph{Improve the partition before the filter.} It loses 4 to 10 times more pairs. $k$-means cells with a
         two-level search of the centres are the best candidate we found (\cref{sec:p2-dense}).
   \item \emph{Offer the betting rule as an optional guaranteed mode.} It is a few lines of code, but at 2M it needs
         1000 exact sample points instead of 300 prefiltered ones.
@@ -457,19 +468,24 @@ We repeated the main measurements on the 2M subset of \cref{sec:setup}, with one
         stalls.
   \item \emph{Use coverage to choose a forest.} It needs only a partition and a sample.
   \item \emph{Do not prune.} Occlusion pruning serves search and removes true neighbours.
-  \item \emph{MISI's vote is an unlikely filter.} Its analysis shows that a vote over $k_b$ sample points cannot
-        resolve overlap differences below about $1/\sqrt{k_b}$, and RIAYN's Hamming filter already loses little. We
-        did not test this.
+  \item \emph{MISI's vote is unlikely to replace the Hamming filter.} This is our inference, not a result of the
+        paper, and we did not test it. The vote estimates how much two points' neighbourhoods overlap, and it cannot
+        reliably order two candidates whose overlaps differ by less than about $1/\sqrt{k_b}$~\cite{chavez2026misi}.
+        At MISI's default settings ($k_b=64$, a 2\% sample) these neighbourhoods hold about 3,200 points, while Task~1
+        needs the closest 15. The vote also costs more: one search of the sample per point, then an intersection of
+        two lists of 64 entries per pair, against a Hamming distance over 16 machine words. Finally, there is little to gain.
+        The filter loses 0.102 of the true pairs at 200k and 0.051 at 2M (\cref{tab:p2-scale}), and at 200k NN-descent
+        recovers 88\% of them.
 \end{enumerate}
 
 \section{Limitations}\label{sec:p2-limits}
 
 \begin{itemize}[leftmargin=*]
-  \item \emph{One data set, two sizes.} The 6.35M set was not run. Dense's code needs the vectors in float32, which
+  \item \emph{Two sizes of one collection.} The 6.35M set was not run. Dense's code needs the vectors in float32, which
         would take 26\,GB; at 2M they already fill most of the 10\,GB available, so memory pressure may have slowed
         it.
-  \item \emph{Few repetitions at 2M.} The hybrid and RIAYN were built twice, Dense once, and the accounting and stall
-        come from one seed.
+  \item \emph{One data set for choosing and testing.} The hybrid's settings were fixed before its 10 confirmation builds,
+        but chosen on the same points.
   \item \emph{Dense was tuned lightly.} We tried five settings at 200k and five at 2M, not a full search.
   \item \emph{Replayed, not deployed.} The betting rule was replayed on recorded builds. It is not in RIAYN's code.
 \end{itemize}

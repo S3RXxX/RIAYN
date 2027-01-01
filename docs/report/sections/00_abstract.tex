@@ -21,9 +21,9 @@ construction step, beam search is slower than NN-descent up to recall 0.8, but i
 NN-descent's ceiling: a polish after RIAYN's stop reaches 0.90 at 2M points in \SI{79}{s}.
 
 \textbf{Part~III (Ch\'avez's indexes)} applies the ideas of four recent search indexes by Edgar Ch\'avez to building
-the graph, at 200k and 2M points. Counting recall as SOLO does shows that RIAYN's partition loses 4 to 11 times more
+the graph, at 200k and 2M points. Counting recall as SOLO does shows that RIAYN's partition loses 4 to 10 times more
 true pairs than its Hamming filter. Dense, run as a Task~1 builder, is four times slower than RIAYN at 2M, but its
-$k$-means cells inside RIAYN shorten the build by 10\%. NN-descent stalls on points whose neighbours are not linked to each other. RIAYN's
+$k$-means cells inside RIAYN shorten the build by 11\%. NN-descent stalls on points whose neighbours are not linked to each other. RIAYN's
 stopping rule can be given a finite-sample guarantee over the whole run, cheaply at 200k points but at about 30\% of
 the build time at 2M.
 \end{abstract}

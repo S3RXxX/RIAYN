@@ -11,7 +11,7 @@ Needs `data/raw/benchmark-dev-wikipedia-bge-m3-small.h5` and the native core (`R
 | `e3_knowing_recall.py --cost` | time to compute the sample; run it alone | `e3_sample_cost.csv` |
 | `e4_partitions.py dev200k\|wiki2m` | forest against k-means cells at equal pairs | `e4_partitions_*.csv` |
 | `e5_builders.py SET MODE [settings]` | Dense, RIAYN and the hybrid as Task 1 builders; run it alone | `e5_*.csv` |
-| `e6_scale.py` | accounting, stall and stopping rules at 2M | `e6_*.csv` |
+| `e6_scale.py [seed]` (42, 43, 44) | accounting, stall and stopping rules at 2M | `e6_*.csv` |
 | `plot.py` | report figures | `docs/report/figures/part3_*.png` |
 
 E1 partitions with one thread: with more, the leaves differ between runs of the same seed.
@@ -38,4 +38,9 @@ python scripts/chavez/e5_builders.py wiki2m hybrid 5714:2:3:24 2857:2:3:24 1428:
 TAG=hybrid2 python scripts/chavez/e5_builders.py wiki2m hybrid 0:0:0:16 5714:2:3:24:8 5714:3:3:16:8 5714:3:3:24:8 2857:2:3:24:6
 python scripts/chavez/e5_builders.py wiki2m dense 2857:2:3 1428:2:3
 TAG=dense2 python scripts/chavez/e5_builders.py wiki2m dense 2857:3:3 1000:2:3 2857:3:3:53:8
+# confirmation: settings fixed, new seeds, a new stopping sample per seed, alternating order
+export FIRST_SEED=100
+REPEATS=10 TAG=confirm python scripts/chavez/e5_builders.py dev200k hybrid 571:2:3:24:8
+REPEATS=10 TAG=confirm python scripts/chavez/e5_builders.py wiki2m hybrid 5714:3:3:24:8
+REPEATS=3 TAG=dense_confirm python scripts/chavez/e5_builders.py wiki2m dense 1000:2:3 2857:3:3:53:8
 ```
