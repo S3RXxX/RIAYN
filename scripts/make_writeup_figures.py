@@ -1,4 +1,4 @@
-"""Figures for docs/paper/riayn_writeup.md (static PNGs for print; values from the saved results)."""
+"""Figures for writeup (static PNGs for print; values from the saved results)."""
 from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
