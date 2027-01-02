@@ -74,6 +74,7 @@ struct RiaynParams {
     float rev_beta;        // rank-biased weighted reverse sampling (0 = uniform reservoir)
     int32_t leaf_words;    // random-view leaves: words of the sketch per leaf (0 = all)
     float leaf_rho;        // > 0: circulant random tournament leaves with window rho (m - 1)
+    int32_t merge_rule;    // buckets below min_leaf: 0 nearest leader, 1 inverse-size per point, 2 inverse-size per bucket
 };
 
 struct RiaynStats {
@@ -135,6 +136,7 @@ ForestParams forest_params(const RiaynParams& p) {
     f.leader_alpha = p.leader_alpha;
     f.route_top = p.route_top;
     f.route_probe = std::max(1, (int)p.route_probe);
+    f.merge_rule = p.merge_rule;
     return f;
 }
 
@@ -151,7 +153,7 @@ std::vector<Leaf> make_partition(const Data& D, const Sketches* part, int replic
 
 }  // namespace
 
-RIAYN_API int riayn_version() { return 15; }
+RIAYN_API int riayn_version() { return 16; }
 
 RIAYN_API void* riayn_sketch_create(const void* X, int dtype, int64_t n, int d, int R, float tau, float scale,
                                     int shared, uint64_t seed, int threads, double* seconds) {
@@ -615,6 +617,26 @@ RIAYN_API int64_t riayn_partition_test(const void* X, int dtype, int64_t n, int 
                 ++c;
             }
         return c;
+    } catch (const std::exception&) {
+        return -1;
+    }
+}
+
+// Experiment hook: the partition that riayn_forest builds for replica 0, with counters.
+// out_trace: PartitionTrace (66 depths x 10 columns); out_sizes: leaf sizes. Returns the number of leaves.
+RIAYN_API int64_t riayn_partition_trace(const void* X, int dtype, int64_t n, int d, const RiaynParams* p,
+                                        const void* part, int64_t* out_trace, int32_t* out_sizes, int64_t cap) {
+    try {
+        set_threads(p->threads);
+        PartitionTrace tr;
+        ForestParams fp = forest_params(*p);
+        fp.trace = &tr;
+        std::vector<Leaf> leaves = make_partition(Data{X, dtype, n, d}, static_cast<const Sketches*>(part), 0, fp,
+                                                  mix_seed(p->seed, 7919), p->asym_part != 0, p->vp_part != 0);
+        if ((int64_t)leaves.size() > cap) return -2;
+        std::memcpy(out_trace, tr.v, sizeof(tr.v));
+        for (size_t l = 0; l < leaves.size(); ++l) out_sizes[l] = (int32_t)leaves[l].size();
+        return (int64_t)leaves.size();
     } catch (const std::exception&) {
         return -1;
     }

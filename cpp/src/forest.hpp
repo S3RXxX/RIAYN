@@ -36,6 +36,14 @@
 
 namespace riayn {
 
+// Optional counters of one partition (experiments only; nullptr = off). One row per depth.
+struct PartitionTrace {
+    enum Col { NODES, NODE_POINTS, BUCKETS, SMALL_BUCKETS, SMALL_POINTS, DUPLICATES, NODES_MERGING, NO_TARGET,
+               LEAVES, LEAF_POINTS, COLS };
+    static constexpr int DEPTHS = 66;
+    int64_t v[DEPTHS][COLS] = {};
+};
+
 struct ForestParams {
     int leaf_size = 512;
     int min_leaf = 32;
@@ -80,6 +88,14 @@ struct ForestParams {
     // the leaders listed under its route_probe nearest supers (Hamming), then shortlist + rescore.
     int route_top = 0;
     int route_probe = 3;
+    // What happens to the buckets with fewer than min_leaf points. Targets are always the buckets that had at
+    // least min_leaf points before merging:
+    //   0 nearest         the whole bucket goes to the target with the most similar leader
+    //   1 inverse         every point of every small bucket goes, independently, to a random target with
+    //                     probability ~ 1 / size (sizes before merging): Guimera Roig & Sanchez Gala, SISAP 2026, 3.1
+    //   2 inverse_bucket  the whole bucket goes to one random target, probability ~ 1 / current size
+    int merge_rule = 0;
+    PartitionTrace* trace = nullptr;
 };
 
 using Leaf = std::vector<id_t>;
@@ -624,7 +640,31 @@ void split_node(const Space& sp, const Leaf& node, int depth, const ForestParams
             if (l >= 0) buckets[l].push_back(node[i]);
         }
 
-    // merge buckets smaller than min_leaf into the bucket of the most similar valid leader
+    int64_t before = 0;
+    if (p.trace) {
+        int64_t nonempty = 0, small = 0, small_pts = 0, ok = 0;
+        for (const auto& b : buckets) {
+            before += (int64_t)b.size();
+            nonempty += !b.empty();
+            if ((int)b.size() >= p.min_leaf) ++ok;
+            else if (!b.empty()) { ++small; small_pts += (int64_t)b.size(); }
+        }
+        auto add = [&](int c, int64_t x) {
+#pragma omp atomic
+            p.trace->v[depth][c] += x;
+        };
+        add(PartitionTrace::NODES, 1);
+        add(PartitionTrace::NODE_POINTS, before);  // copies handed out by this split
+        add(PartitionTrace::BUCKETS, nonempty);
+        if (ok == 0) add(PartitionTrace::NO_TARGET, 1);
+        else {
+            add(PartitionTrace::SMALL_BUCKETS, small);
+            add(PartitionTrace::SMALL_POINTS, small_pts);
+            add(PartitionTrace::NODES_MERGING, small > 0);
+        }
+    }
+
+    // merge buckets smaller than min_leaf (default: into the bucket of the most similar valid leader)
     std::vector<int> valid;
     for (int l = 0; l < nl; ++l)
         if ((int)buckets[l].size() >= p.min_leaf) valid.push_back(l);
@@ -636,7 +676,39 @@ void split_node(const Space& sp, const Leaf& node, int depth, const ForestParams
         return;
     }
     std::vector<int> merged_into;
-    for (int l = 0; l < nl; ++l) {
+    if (p.merge_rule != 0) {  // random targets, weight 1 / size
+        std::vector<int> small;
+        for (int l = 0; l < nl; ++l)
+            if (!buckets[l].empty() && (int)buckets[l].size() < p.min_leaf) small.push_back(l);
+        std::vector<double> cum(valid.size());
+        auto weigh = [&] {
+            double tot = 0;
+            for (size_t j = 0; j < valid.size(); ++j) cum[j] = tot += 1.0 / (double)buckets[valid[j]].size();
+        };
+        auto draw = [&] {
+            const size_t j = std::upper_bound(cum.begin(), cum.end(), rng.uniform() * cum.back()) - cum.begin();
+            return valid[std::min(j, valid.size() - 1)];
+        };
+        if (!small.empty()) weigh();
+        for (int l : small) {
+            if (p.merge_rule == 1) {
+                for (id_t q : buckets[l]) {
+                    const int t = draw();
+                    buckets[t].push_back(q);
+                    merged_into.push_back(t);
+                }
+            } else {
+                const int t = draw();
+                buckets[t].insert(buckets[t].end(), buckets[l].begin(), buckets[l].end());
+                merged_into.push_back(t);
+                weigh();
+            }
+            buckets[l].clear();
+        }
+        std::sort(merged_into.begin(), merged_into.end());
+        merged_into.erase(std::unique(merged_into.begin(), merged_into.end()), merged_into.end());
+    }
+    for (int l = 0; l < nl; ++l) {  // nearest (nothing is left to do here after a random merge)
         if ((int)buckets[l].size() >= p.min_leaf || buckets[l].empty()) continue;
         int best = valid[0];
         float bs = -std::numeric_limits<float>::max();
@@ -654,6 +726,11 @@ void split_node(const Space& sp, const Leaf& node, int depth, const ForestParams
         auto& bk = buckets[t];
         std::sort(bk.begin(), bk.end());
         bk.erase(std::unique(bk.begin(), bk.end()), bk.end());
+    }
+    if (p.trace) {
+        for (const auto& b : buckets) before -= (int64_t)b.size();
+#pragma omp atomic
+        p.trace->v[depth][PartitionTrace::DUPLICATES] += before;
     }
     for (auto& bk : buckets) {
         if (bk.empty()) continue;
@@ -679,8 +756,13 @@ std::vector<Leaf> partition(const Space& sp, int64_t n, const ForestParams& p, u
         std::vector<Leaf> next;
         std::vector<int> big;
         for (int i = 0; i < (int)level.size(); ++i) {
-            if ((int)level[i].size() <= p.leaf_size) leaves.push_back(std::move(level[i]));
-            else big.push_back(i);
+            if ((int)level[i].size() <= p.leaf_size) {
+                if (p.trace) {
+                    ++p.trace->v[depth][PartitionTrace::LEAVES];
+                    p.trace->v[depth][PartitionTrace::LEAF_POINTS] += (int64_t)level[i].size();
+                }
+                leaves.push_back(std::move(level[i]));
+            } else big.push_back(i);
         }
         if ((int)big.size() >= threads) {
 #pragma omp parallel for schedule(dynamic, 1)

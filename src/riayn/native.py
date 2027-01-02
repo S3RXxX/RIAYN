@@ -46,6 +46,7 @@ class _Params(C.Structure):
         ("hardcore", C.c_float), ("chunk_weight", C.c_int32),
         ("leader_dist", C.c_int32), ("leader_alpha", C.c_float), ("route_top", C.c_int32), ("route_probe", C.c_int32),
         ("rev_beta", C.c_float), ("leaf_words", C.c_int32), ("leaf_rho", C.c_float),
+        ("merge_rule", C.c_int32),
     ]
 
 
@@ -93,11 +94,14 @@ class NativeParams:
     route_probe: int = 3             # super-leaders probed per point
     leaf_rho: float = 0.0            # > 0: circulant random tournament leaves (0.5 = every pair once)
     leaf_words: int = 0              # > 0: random-view leaves (each leaf ranks pairs on that many random sketch words)
+    merge_rule: str = "nearest"      # buckets < min_leaf: nearest | inverse (per point, ~1/size) | inverse_bucket
     rev_beta: float = 0.0            # > 0: reverse edges kept by weighted reservoir, weight (1 + rank)^-rev_beta
 
     def _c(self) -> _Params:
         if not 1 <= len(self.fanout) <= 8:
             raise ValueError("fanout needs 1..8 values")
+        if self.merge_rule != "nearest" and lib().riayn_version() < 16:
+            raise RuntimeError("merge_rule needs a newer native library: rebuild cpp/")
         f = (C.c_int32 * 8)(*([int(x) for x in self.fanout] + [1] * (8 - len(self.fanout))))
         return _Params(self.threads, self.seed, self.leaf_size, self.min_leaf, self.leader_frac,
                        self.max_leaders, f, len(self.fanout), self.assign_temperature, self.k_leaf,
@@ -108,7 +112,8 @@ class NativeParams:
                        self.hardcore, self.chunk_weight,
                        {"uniform": 0, "density": 1, "dpow": 2, "balanced": 3}[self.leader_dist],
                        self.leader_alpha, self.route_top, self.route_probe, self.rev_beta,
-                       self.leaf_words, self.leaf_rho)
+                       self.leaf_words, self.leaf_rho,
+                       {"nearest": 0, "inverse": 1, "inverse_bucket": 2}[self.merge_rule])
 
 
 def _lib_path() -> Path:
@@ -180,6 +185,9 @@ def lib():
         L.riayn_partition_test.argtypes = [P, C.c_int, C.c_int64, C.c_int, C.POINTER(_Params), P, C.c_int,
                                            P, P, C.c_int64]
         L.riayn_partition_test.restype = C.c_int64
+        if L.riayn_version() >= 16:
+            L.riayn_partition_trace.argtypes = [P, C.c_int, C.c_int64, C.c_int, C.POINTER(_Params), P, P, P, C.c_int64]
+            L.riayn_partition_trace.restype = C.c_int64
         _lib = L
     return _lib
 
@@ -383,6 +391,27 @@ def partition_test(X: np.ndarray, params: NativeParams, part: "Sketch | None" = 
     leaf, point = leaf[order], point[order]
     cuts = np.flatnonzero(np.diff(leaf)) + 1
     return np.split(point, cuts)
+
+
+TRACE_COLUMNS = ("nodes", "node_points", "buckets", "small_buckets", "small_points", "duplicates", "nodes_merging",
+                 "no_target", "leaves", "leaf_points")
+
+
+def partition_trace(X: np.ndarray, params: NativeParams, part: "Sketch | None" = None):
+    """Counters of the partition ``forest`` builds (replica 0): (one dict per depth, leaf sizes).
+
+    node_points = copies handed out by the splits of that depth; small_* = buckets below ``min_leaf`` that were
+    merged and the copies in them; duplicates = copies dropped by merging; leaves = leaves found at that depth."""
+    ptr, code = _data(X)
+    trace = np.zeros((66, len(TRACE_COLUMNS)), np.int64)
+    sizes = np.empty(max(1024, X.shape[0]), np.int32)
+    c = lib().riayn_partition_trace(ptr, code, X.shape[0], X.shape[1], C.byref(params._c()), _h(part),
+                                    trace.ctypes.data, sizes.ctypes.data, len(sizes))
+    if c < 0:
+        raise RuntimeError(f"riayn_partition_trace failed ({c})")
+    used = np.flatnonzero(trace.any(axis=1))
+    rows = [dict(depth=int(t), **dict(zip(TRACE_COLUMNS, trace[t].tolist()))) for t in used]
+    return rows, sizes[:c].copy()
 
 
 def _h(sk):

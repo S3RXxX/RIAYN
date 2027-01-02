@@ -46,6 +46,38 @@ def test_partition_covers_with_replication(clustered, fanout):
     assert len(allp) >= len(clustered)
 
 
+@pytest.mark.parametrize("rule", ["nearest", "inverse", "inverse_bucket"])
+@pytest.mark.parametrize("fanout", [[1], [3, 2, 1]])
+def test_merge_rules_keep_every_point(clustered, rule, fanout):
+    kw = dict(leaf_size=150, min_leaf=32, fanout=fanout, leader_frac=0.02, merge_rule=rule)
+    rows, sizes = native.partition_trace(clustered, native.NativeParams(**kw))
+    assert sum(r["small_points"] for r in rows) > 0, "the case must exercise merging"
+    assert sum(r["leaves"] for r in rows) == len(sizes) and sum(r["leaf_points"] for r in rows) == sizes.sum()
+    leaves = native.partition_test(clustered, native.NativeParams(**kw))
+    assert np.array_equal(np.unique(np.concatenate(leaves)), np.arange(len(clustered)))
+    assert max(len(l) for l in leaves) <= 150
+    for l in leaves:
+        assert len(np.unique(l)) == len(l), "no duplicates inside a leaf"
+    if fanout == [1]:
+        assert sum(len(l) for l in leaves) == len(clustered)
+
+
+def test_merge_rule_default_is_nearest(clustered):
+    # one thread: with more, the order of the nodes of a level (and so their seeds) depends on the scheduler
+    def part(**kw):
+        return native.partition_test(clustered, native.NativeParams(threads=1, leaf_size=150, fanout=[3, 2, 1], **kw))
+
+    def same(a, b):
+        return len(a) == len(b) and all(np.array_equal(x, y) for x, y in zip(a, b))
+
+    assert same(part(), part(merge_rule="nearest"))
+    assert same(part(merge_rule="inverse"), part(merge_rule="inverse"))
+    assert not same(part(), part(merge_rule="inverse"))
+    assert not same(part(), part(merge_rule="inverse_bucket"))
+    # nothing to merge: the three rules are the same partition
+    assert same(part(min_leaf=1), part(min_leaf=1, merge_rule="inverse"))
+
+
 def test_forest_pool_is_exact_and_sorted(clustered):
     pool = native.new_pool(len(clustered), 16)
     native.forest(clustered, pool, native.NativeParams(leaf_size=200, fanout=[2, 1], leader_frac=0.02), replicas=1)
