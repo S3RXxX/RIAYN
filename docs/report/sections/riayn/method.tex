@@ -7,19 +7,26 @@ NN-descent, and a Monte Carlo stopping rule that decides when the last stage end
 Each vector is rotated by a randomized Hadamard transform~\cite{ailon2009fjlt} in one round. One, two and three
 rounds give exact int8 $k$NN recall of 0.9918, 0.9920 and 0.9920. The rotated vector is quantized to int8 with
 a global scale ($\pm 4$ standard deviations; $5\cdot10^{-5}$ of the coordinates are clipped). The 1-bit sign
-sketch (1024 bits, i.e.\ 16 machine words) is derived from the int8 codes with an AVX2 compare-and-movemask. At
+sketch (1024 bits) is derived from the int8 codes with an AVX2 compare-and-movemask. At
 6.35M points this needs 6.5\,GB of int8 data plus 0.8\,GB of sketches, so a run fits in about 10\,GB in total.
 
 \subsection{Random leader forest}\label{sec:forest}
-Each tree node draws uniformly random leaders: at most 1000, or 0.5\% of the points in the node. Every point is
-ranked against all leaders by Hamming distance. The 10 closest leaders are re-scored with exact int8 products,
-and the point joins its $f$ best leaders, with fanout $f$ set to 4, 2 and 1 at depths 1, 2 and 3. Recursion stops
-at leaves of at most 512 points.
+The forest splits the points recursively into overlapping buckets, until each holds at most 512 points and becomes
+a leaf. Each split has three steps:
+\begin{enumerate}[leftmargin=*]
+  \item \emph{Choose leaders.} Leaders are drawn uniformly at random from the points in the node: 0.5\% of them,
+        up to a maximum of 1000.
+  \item \emph{Assign points.} Every point is ranked against all leaders by Hamming distance, and the 10 closest are
+        re-scored with exact int8 products. The point joins the buckets of its $f$ best leaders. The fanout $f$ is
+        4 at the first level, 2 at the second and 1 from the third onwards.
+  \item \emph{Merge small buckets.} A bucket with fewer than 32 points is merged into the bucket of the most
+        similar leader that has at least 32, instead of using the inverse-size merge. This method does not produce too disadvantageous skewed results as the ones analyzed in~\cite{our_pipnn}.
+\end{enumerate}
 
 \subsection{Leaves}\label{sec:leaves}
 Inside a leaf, RIAYN computes a symmetric Hamming Gram matrix with AVX2 population counts. For each row a
-histogram selection picks the 8 Hamming-closest points. Their exact int8 products are computed and inserted into
-both points' candidate pools, which hold 20 entries each.
+histogram selection picks the 8 Hamming-closest points. Their exact int8 products are computed and inserted into both points' candidate pools. Each pool keeps the 20
+most similar distinct candidates found so far, across all leaves and the later NN-descent rounds.
 
 \subsection{Gated, chunked NN-descent}\label{sec:nnd}
 Local joins sample 8 new and 8 reverse neighbours per point~\cite{dong2011nndescent}. A pair $(u,v)$ at Hamming

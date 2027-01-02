@@ -6,12 +6,13 @@ The data, recall and hardware are those of \cref{sec:setup}. The same-machine co
 \paragraph{Protocol.}
 The protocol is documented in \repo{scripts/compare/README.md}. Each configuration runs as its own process, in
 WSL2 Docker with \texttt{--cpus=8 --memory=9g} and 8 threads per method. Time is wall clock, measured externally
-from container start to exit, covering load, encode, build and write, with the page cache warmed. The
-winner~\cite{rubel2026task1} was built from source. Its pinned compiler packages no longer exist, so we removed
-only those pins. PLS~\cite{pls2026task1} was built from its own Dockerfile. All three methods read the same input
-file.
+from container start to exit, covering load, encode, build and write, with the page cache warmed.
+%  The
+% winner~\cite{rubel2026task1} was built from source. Its pinned compiler packages no longer exist, so we removed
+% only those pins. PLS~\cite{pls2026task1} was built from its own Dockerfile. All three methods read the same input
+% file.
 
-\paragraph{Caveats.}
+\paragraph{Decisions and justifications.}
 \begin{itemize}[leftmargin=*]
   \item We use the 2M subset because PLS needs about 20\,GB at 6.35M points and WSL is capped at 10\,GB.
   \item PLS runs on AVX2 here, because its \texttt{VPOPCNTDQ} path needs AVX-512.

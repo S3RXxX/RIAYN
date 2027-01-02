@@ -1,6 +1,6 @@
 \contentsline {section}{\numberline {1}Introduction}{4}{section.1}%
 \contentsline {paragraph}{The three parts.}{4}{section*.2}%
-\contentsline {paragraph}{Contributions.}{4}{section*.3}%
+\contentsline {paragraph}{Main results.}{4}{section*.3}%
 \contentsline {section}{\numberline {2}Common setup}{5}{section.2}%
 \contentsline {paragraph}{Data.}{5}{section*.4}%
 \contentsline {paragraph}{Recall.}{5}{section*.5}%
@@ -22,16 +22,15 @@
 \contentsline {subsection}{\numberline {4.5}Monte Carlo stopping rule}{7}{subsection.4.5}%
 \contentsline {section}{\numberline {5}Comparison protocol}{8}{section.5}%
 \contentsline {paragraph}{Protocol.}{8}{section*.14}%
-\contentsline {paragraph}{Caveats.}{8}{section*.15}%
+\contentsline {paragraph}{Decisions and justifications.}{8}{section*.15}%
 \contentsline {section}{\numberline {6}Results}{8}{section.6}%
 \contentsline {subsection}{\numberline {6.1}Same-machine comparison}{8}{subsection.6.1}%
 \contentsline {subsection}{\numberline {6.2}The stopping rule}{9}{subsection.6.2}%
-\contentsline {subsection}{\numberline {6.3}Where randomness helps}{9}{subsection.6.3}%
-\contentsline {subsection}{\numberline {6.4}Full data set}{10}{subsection.6.4}%
+\contentsline {subsection}{\numberline {6.3}Some randomness results}{9}{subsection.6.3}%
 \contentsline {section}{\numberline {7}Discussion}{10}{section.7}%
 \contentsline {paragraph}{Why noise in codes and decisions hurts.}{10}{section*.16}%
-\contentsline {paragraph}{Why sampling for estimation helps.}{10}{section*.17}%
-\contentsline {paragraph}{Limitations.}{11}{section*.18}%
+\contentsline {paragraph}{Why sampling for estimation helps.}{11}{section*.17}%
+\contentsline {paragraph}{Limitations.}{12}{section*.18}%
 \contentsline {part}{II\hspace {1em}Beam search: state of the art and benchmark}{13}{part.2}%
 \contentsline {section}{\numberline {8}State of the art}{13}{section.8}%
 \contentsline {subsection}{\numberline {8.1}Beam search in general}{13}{subsection.8.1}%
@@ -82,7 +81,3 @@
 \contentsline {section}{\numberline {25}Future work}{29}{section.25}%
 \contentsline {paragraph}{RIAYN (\cref {part:riayn}).}{29}{section*.39}%
 \contentsline {paragraph}{Across parts.}{30}{section*.40}%
-\contentsline {section}{\numberline {A}Reproducibility}{35}{appendix.A}%
-\contentsline {paragraph}{\Cref {part:riayn} (RIAYN).}{35}{section*.42}%
-\contentsline {paragraph}{\Cref {part:beam} (beam search).}{35}{section*.43}%
-\contentsline {paragraph}{\Cref {part:chavez} (Ch\'avez's indexes).}{35}{section*.44}%

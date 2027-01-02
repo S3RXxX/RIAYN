@@ -9,7 +9,7 @@ recall@15~$\geq 0.8$ on the 2M subset.
   \centering
   \caption{Fastest configuration with recall@15~$\geq 0.8$ per method (2M subset, 8 CPUs, wall clock from load
     to exit, mean of 4 runs unless noted). Recall is on 10,000 random queries. Source:
-    \repo{docs/related_work/fair_comparison.md}, \repo{results/compare/eval_10k.txt}.}
+    \repo{results/compare/eval_10k.txt}.}
   \label{tab:compare}
   \small
   \begin{tabularx}{\linewidth}{@{}Xllr@{}}
@@ -46,7 +46,7 @@ recall@15~$\geq 0.8$ on the 2M subset.
         winner as submitted \SI{25.9}{s}, self-stopping RIAYN \SIrange{25.1}{26.3}{s}. The external wall clock
         adds \SIrange{1}{2}{s} per program for process start, imports and writing the graph.
   \item Run natively on Windows, self-stopping RIAYN records \SI{25.3}{s} (recall 0.803), the same as inside the
-        container, so Docker adds no overhead.
+        container, so Docker adds no overhead, which facilitates our comparison.
 \end{itemize}
 
 \subsection{The stopping rule}\label{sec:res-stop}
@@ -55,7 +55,7 @@ recall@15~$\geq 0.8$ on the 2M subset.
   \centering
   \includegraphics[width=0.85\linewidth]{fig2_stop_rule}
   \caption{Risk against speed of the stopping rule, replayed 10,000 times per point on recorded 200k-point
-    graphs ($m=300$). Source: \logref{c}, \repo{scripts/stop_rule_study.py}.}
+    graphs ($m=300$). Source: \repo{scripts/stop_rule_study.py}.}
   \label{fig:stop}
 \end{figure}
 
@@ -65,61 +65,57 @@ recall@15~$\geq 0.8$ on the 2M subset.
   \item Post-stratifying on the 15th pool similarity lowers both the risk and the stopping time: 2.8\% at 3.13
         iterations, against 3.9\% at 3.25 iterations for the plain mean at the same $z$.
   \item Raising $m$ to 1000 gives 1.6\% at 2.99 iterations.
-  \item At 2M points the rule is unbiased. On a saved graph whose recall on 12,000 random points is
+  \item At 2M points the recall estimate shows no measurable bias. On a saved graph whose recall on 12,000 random points is
         $0.805 \pm 0.002$, the mean estimate over 31 sample seeds is 0.805. The observed spread is 0.0076,
         against a reported standard error of 0.0087.
-  \item The gap between int8 and float ground truth is $+0.002$.
+  \item The gap between int8 and float ground truth is $0.002$.
   \item Over all honest-stop runs at 2M (\cref{sec:res-random}), the final recall ranged from 0.797 to 0.824.
 \end{itemize}
 
-\subsection{Where randomness helps}\label{sec:res-random}
+\subsection{Some randomness results}\label{sec:res-random}
 
 \Cref{tab:random} lists every stochastic mechanism we tested, grouped by the role randomness plays. Each was
 compared with its deterministic counterpart under the honest stopping rule.
 
 \begin{table}[t]
   \centering
-  \caption{Stochastic mechanisms by role, and their outcome against the deterministic counterpart. ``log'' refers
-    to sections of \repo{docs/notes/research_log.md}.}
+  \caption{Stochastic mechanisms by role, and their outcome against the deterministic counterpart.}
   \label{tab:random}
   \small
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.1cm}l@{}}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.1cm}@{}}
     \toprule
-    Randomness as & Mechanism & Outcome & Source \\
+    Randomness as & Mechanism & Outcome  \\
     \midrule
     \textbf{Variety} & Random leaders per node and per tree & \textbf{Essential}: cheapest source of different
-      partitions & log 12-12 \\
+      partitions \\
     \textbf{Sampling for estimation} & Monte Carlo stopping rule, post-stratified & \textbf{Key contribution}:
-      stopping without ground truth & \cref{sec:res-stop} \\
-    Sampling for work & Random chunks per iteration & Small gain (full set \SI{67.7}{s} $\to$ \SI{63.1}{s}) &
-      \logref{b} \\
+      stopping without ground truth \\
+    Sampling for work & Random chunks per iteration & Small gain (full set \SI{67.7}{s} $\to$ \SI{63.1}{s}) \\
     \midrule
-    \multirow{3}{2.6cm}{Noise in codes} & Independent dithered 1-bit sketches ($\tau>0$) & Worse at every $\tau$ &
-      log 12-12 \\
-     & Shared-threshold dithering, multi-sketch ranking & Same quality as sign, extra cost & log 12-12 \\
-     & Stochastic rounding (2--4 bits) & Worse than deterministic at every width & log ``Adopted tricks'' \\
+    \multirow{3}{2.6cm}{Noise in codes} & Independent dithered 1-bit sketches ($\tau>0$) & Worse at every $\tau$ \\
+     & Shared-threshold dithering, multi-sketch ranking & Same quality as sign, extra cost \\
+     & Stochastic rounding (2--4 bits) & Worse than deterministic at every width \\
     \midrule
     \multirow{3}{2.6cm}{Noise in decisions} & Thompson (Gumbel) replication~\cite{thompson1933} & Below the
-      deterministic margin rule at equal copies & log ``Adopted tricks'' \\
-     & Bernoulli gate ($P(\text{improve})$ from the gate model) & 7\% slower than the deterministic gate &
-      \logref{d} \\
-     & Thompson bandit choosing the gate per chunk & 4\% slower & \logref{d} \\
+      deterministic margin rule at equal copies \\
+     & Bernoulli gate ($P(\text{improve})$ from the gate model) & 7\% slower than the deterministic gate \\
+     & Thompson bandit choosing the gate per chunk & 4\% slower \\
     \midrule
-    \multirow{4}{2.6cm}{Random sub-structures} & Random-word sub-sketch shortlist & Worse initial graph, slower &
-      \logref{e} \\
+    \multirow{4}{2.6cm}{Random sub-structures} & Random-word sub-sketch shortlist & Worse initial graph, slower \\
      & Random-view leaves; circulant random-tournament leaves & Slower: sparser leaves lose more than 8 copies
-      recover & \logref{e} \\
+      recover \\
      & Random vantage-point trees~\cite{yianilos1993vptree} (as in PLS) & Much weaker cells (initial recall
-      0.09--0.13 vs 0.45) & \logref{b} \\
-     & Two-stage random routing via super-leaders & Partition \SI{-2}{s}, paid back in NN-descent & \logref{e} \\
+      0.09--0.13 vs 0.45) \\
+     & Two-stage random routing via super-leaders & Partition \SI{-2}{s}, paid back in NN-descent \\
     \midrule
-    \multirow{2}{2.6cm}{Biased sampling} & Leader distributions: inverse density, $D^\alpha$~\cite{arthur2007kmeanspp},
-      size-balanced; hard-core leaders & \textbf{No effect} on graph quality & \logref{c}, (e) \\
-     & Rank-biased (hub-aware) reverse sampling~\cite{efraimidis2006reservoir}; weighted chunk order & Neutral &
-      \logref{c}, (e) \\
+    \multirow{3}{2.6cm}{Biased sampling} & Leader distributions: inverse density, $D^\alpha$~\cite{arthur2007kmeanspp},
+      size-balanced; hard-core leaders & \textbf{No effect} on graph quality \\
+     & Rank-biased (hub-aware) reverse sampling~\cite{efraimidis2006reservoir}; weighted chunk order & Neutral \\
+     & Inverse-size random merge of small buckets~\cite{our_pipnn}, instead of the most similar leader &
+      \textbf{No gain} (\cref{tab:merge}) \\
     \midrule
     Adaptive schedules & Random-coordinate early abandon; Monte Carlo tree-vs-iteration scheduler &
-      Neutral / slower & \logref{d} \\
+      Neutral / slower \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -129,31 +125,52 @@ compared with its deterministic counterpart under the honest stopping rule.
   \includegraphics[width=0.85\linewidth]{fig3_flat_frontier}
   \caption{Initial-graph recall against time to recall 0.8 for 27 forest variants at 2M points (2 seeds each,
     honest stop). The grey band is the baseline's mean $\pm 1$ standard deviation over 8 runs. Source:
-    \repo{results/compare/forest_variants_2m_summary.csv}, \logref{e}.}
+    \repo{results/compare/forest_variants_2m_summary.csv}.}
   \label{fig:frontier}
 \end{figure}
 
-Three findings stand out.
+Some key findings are:
 \begin{enumerate}[leftmargin=*]
-  \item \textbf{Data bias.} On BGE-M3 Wikipedia embeddings the leader distribution does not matter: initial
+  \item \textbf{Data bias.} On BGE-M3 Wikipedia embeddings the leader distribution does not matter since initial
         recall is 0.493--0.499 for every distribution tried. Uniform sampling is the right choice, and the
         cheapest.
-  \item \textbf{A flat frontier} (\cref{fig:frontier}). Making the forest cheaper by sampling less lowers initial
+  \item \textbf{Initial recall-time relation} (\cref{fig:frontier}). Making the forest cheaper by sampling less lowers initial
         recall by just as much as NN-descent then has to recover. Times fall in \SIrange{20.4}{23.8}{s} whether
         initial recall is 0.33 or 0.52. At this operating point, a second spent on the forest and a second spent
         on refinement buy about the same recall.
-  \item \textbf{Compute, not memory.} Relabelling points so that near points are adjacent in memory, in the
+  \item \textbf{Already memory efficient?} Relabelling points so that near points are adjacent in memory, in the
         spirit of graph reordering~\cite{coleman2022reorder}, leaves the partition and leaf stages unchanged. It
-        makes NN-descent only about 10\% faster per iteration, which is less than the cost of the permutation
-        (\logref{f}).
+        makes NN-descent only about 10\% faster per iteration, which is less than the cost of the permutation.
+  \item \textbf{Merging small buckets} (\cref{tab:merge}). Sending each point of a small bucket to a random large
+        bucket, with probability proportional to the inverse of its size~\cite{our_pipnn}, brings no measurable gain
+        over merging the bucket into that of the most similar leader. With the minimum size of 32 that we use, only
+        about 0.2\% of the point copies are merged, so the rule hardly matters. With a minimum of 128 about 6\% are
+        merged: the random rule then gives a shallower forest (mean maximum depth 5.2 instead of 6.0 at 2M points),
+        but a slightly lower initial recall, and the time to recall 0.8 does not improve. We therefore keep the most
+        similar leader.
 \end{enumerate}
 
-\subsection{Full data set}\label{sec:res-full}
+\begin{table}[!tb]
+  \centering
+  \caption{Merging small buckets into the most similar leader's bucket (\emph{similar}, the rule we use) or by
+    inverse-size random merge. $\Delta$ is inverse-size minus similar, mean $\pm$ standard deviation over paired
+    seeds (20, 5, 10 and 3 seeds, from top to bottom). Time is forest plus NN-descent until recall 0.8 against the
+    ground truth, with 8 threads. Source: \repo{results/merge_rule/}.}
+  \label{tab:merge}
+  \small
+  \begin{tabular}{@{}rrrrrrr@{}}
+    \toprule
+    & & & \multicolumn{2}{c}{Recall after the forest} & \multicolumn{2}{c}{Time to recall 0.8 (s)} \\
+    \cmidrule(lr){4-5}\cmidrule(l){6-7}
+    Min.\ size & Points & Copies merged & Similar & $\Delta$ & Similar & $\Delta$ \\
+    \midrule
+    32  & 200k & 0.17\% & 0.5852 & $-0.0001 \pm 0.0003$ & 1.68  & $+0.02 \pm 0.04$ \\
+    32  & 2M   & 0.23\% & 0.4959 & $+0.0005 \pm 0.0007$ & 21.46 & $+0.04 \pm 0.45$ \\
+    \midrule
+    128 & 200k & 5.5\%  & 0.5904 & $-0.0028 \pm 0.0005$ & 1.72  & $+0.00 \pm 0.03$ \\
+    128 & 2M   & 6.4\%  & 0.5006 & $-0.0075 \pm 0.0011$ & 21.70 & $+0.23 \pm 0.15$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
-On the full 6.35M set, with 20 threads and an earlier version of the stopping rule (plain estimate, $z=1$,
-4 chunks), RIAYN reaches recall 0.814 in \SI{55.5}{s} plus \SI{18.5}{s} of loading (\logref{b}). On 8 threads it
-reaches 0.808 in \SI{108.3}{s} including load, with a peak memory use of 10.0\,GB.
 
-The published leaderboard~\cite{sisap2026leaderboard}, measured on an 8-vCPU AMD EPYC (Zen~2), has the winner at
-\SI{172.9}{s} and second place at \SI{222.3}{s} on \texttt{wikipedia-dev}. The hardware differs, so this is a
-range check, not a comparison. The same-machine comparison of \cref{sec:res-compare} is the one to cite.

@@ -4,20 +4,43 @@
 
 % ---------------------------------------------------------------- challenge, entries, data
 
-@misc{sisap2026,
-  author       = {{SISAP Indexing Challenge organizers}},
-  title        = {{SISAP} 2026 Indexing Challenge},
-  year         = {2026},
-  howpublished = {\url{https://sisap-challenges.github.io/2026/}},
-  note         = {Data: \url{https://huggingface.co/datasets/SISAP-Challenges/SISAP2026}. Accessed 2026-12-12}
+@InProceedings{our_pipnn,
+author="Guimer{\`a} Roig, Sergi
+and S{\'a}nchez Gala, Iv{\'a}n",
+editor="Schoeffmann, Klaus
+and Carrara, Fabio
+and Mic, Vladimir
+and Connor, Richard
+and Figueroa, Karina
+and Dohnal, Vlastislav
+and Sedmidubsky, Jan",
+title="PiPNN for K-NN Graph Construction: Inverse-Size Merging and Diversified Beam Search",
+booktitle="Similarity Search and Applications",
+year="2027",
+publisher="Springer Nature Switzerland",
+address="Cham",
+pages="397--405",
+abstract="We present an approach to large-scale k-nearest neighbor (k-NN) graph construction based on PiPNN, a partition-driven algorithm that avoids the search bottleneck of incremental graph methods by combining Randomized Ball Carving with online hash-based candidate filtering. We contribute two targeted modifications: (i) an inverse-size weighted random merge for undersized partitions that balances load and keeps recursion depth near 2, and (ii) a diversified multi-entry beam search that pre-computes a greedy set of maximally separated entry points to reduce susceptibility to local minima during graph traversal. The implementation is written in C++ with AVX2/FMA SIMD kernels, float16 input storage to halve the memory footprint, a flat contiguous graph layout for cache efficiency, and per-stage OpenMP parallelism. Experiments on the Wikipedia passage embedding dataset confirm that the index achieves recall well above 0.80 even at low beam widths, and that the proposed merge strategy reduces build time compared to unbalanced alternatives.",
+isbn="978-3-032-42224-8"
 }
+
+
+@inproceedings{sisap2026,
+  author    = {Aum{\"u}ller, Martin and Fr{\"o}be, Maik and Mic, Vladimir and Tellez, Eric S.},
+  title     = {Overview of the SISAP 2026 Indexing Challenge: $k$-NN Graphs, LLM Workloads, and Sparse Embeddings},
+  booktitle = {Similarity Search and Applications: 19th International Conference,
+               SISAP 2026, Proceedings},
+  publisher = {Springer},
+  year      = {2026}
+}
+
+
 
 @misc{sisap2026leaderboard,
   author       = {{SISAP Indexing Challenge organizers}},
   title        = {{SISAP} 2026 Indexing Challenge: final leaderboard},
   year         = {2026},
-  howpublished = {\url{https://sisap-challenges.github.io/sisap26-leaderboard/}},
-  note         = {Accessed 2026-12-12}
+  howpublished = {\url{https://sisap-challenges.github.io/sisap26-leaderboard/}}
 }
 
 @inproceedings{tellez2023sisap,
@@ -54,20 +77,31 @@
   doi       = {10.1007/978-3-032-06069-3_33}
 }
 
-@misc{rubel2026task1,
-  author       = {Rubel, Tobias},
-  title        = {sisap2026-task1-submit: {PiPNN}-based submission to {SISAP} 2026 Task 1},
-  year         = {2026},
-  howpublished = {\url{https://github.com/TobiasRubel/sisap2026-task1-submit}},
-  note         = {Task 1 winning entry. Accessed 2026-12-12}
+@inproceedings{rubel2026task1,
+  author    = {Rubel, Tobias and Wen, Richard and Blelloch, Guy and Dhulipala, Laxman and
+               Gottesb{\"u}ren, Lars and {\L}{\k{a}}cki, Jakub and Mirrokni, Vahab},
+  title     = {Fast {K-NN} Graph Building with Quantized {PiPNN} and Filtering},
+  booktitle = {Similarity Search and Applications (SISAP 2026)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {16796},
+  pages     = {444--452},
+  publisher = {Springer},
+  year      = {2026},
+  doi       = {10.1007/978-3-032-42224-8_38},
+  note      = {Task 1 winning entry. Code: \url{https://github.com/TobiasRubel/sisap2026-task1-submit}}
 }
 
-@misc{pls2026task1,
-  author       = {{henrixapp}},
-  title        = {sisap2026-plain-local-search: plain local search for {SISAP} 2026 Task 1},
-  year         = {2026},
-  howpublished = {\url{https://github.com/henrixapp/sisap2026-plain-local-search}},
-  note         = {Task 1 second-place entry. Accessed 2026-12-12}
+@inproceedings{pls2026task1,
+  author    = {Langedal, Kenneth and Reinst{\"a}dtler, Henrik},
+  title     = {{SISAP} 2026 Indexing Challenge: Plain Local Search},
+  booktitle = {Similarity Search and Applications (SISAP 2026)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {16796},
+  pages     = {415--423},
+  publisher = {Springer},
+  year      = {2026},
+  doi       = {10.1007/978-3-032-42224-8_35},
+  note      = {Task 1 second-place entry. Code: \url{https://github.com/henrixapp/sisap2026-plain-local-search}}
 }
 
 % arXiv lists the first author as "Jianlv Chen"; the ACL Anthology uses "Jianlyu Chen".
@@ -85,7 +119,7 @@
 
 % ---------------------------------------------------------------- graph construction
 
-@inproceedings{rubel2026pipnn,
+@inproceedings{oldrubel2026pipnn,
   author    = {Rubel, Tobias and Wen, Richard and Dhulipala, Laxman and Gottesb{\"u}ren, Lars and
                Jayaram, Rajesh and {\L}{\k{a}}cki, Jakub},
   title     = {{PiPNN}: Ultra-Scalable Graph-Based Nearest Neighbor Indexing},
@@ -95,6 +129,29 @@
   eprint    = {2602.21247},
   archivePrefix = {arXiv}
 }
+
+
+
+
+@inproceedings{rubel2026pipnn,
+author = {Rubel, Tobias and Wen, Richard and Dhulipala, Laxman and Gottesb{\"u}ren, Lars and Jayaram, Rajesh and {\L}{\k a}cki, Jakub},
+title = {{PiPNN}: Ultra-Scalable Graph-Based Nearest Neighbor Indexing},
+year = {2026},
+isbn = {9798400722592},
+publisher = {Association for Computing Machinery},
+address = {New York, NY, USA},
+url = {https://doi.org/10.1145/3770855.3817891},
+doi = {10.1145/3770855.3817891},
+abstract = {The fastest indexes for Approximate Nearest Neighbor Search (ANNS) today are also the slowest to build: graph-based methods like HNSW and Vamana achieve state-of-the-art query performance but have prohibitively large construction times due to relying on random-access-heavy beam searches. In this paper, we introduce PiPNN (Pick-in-Partitions Nearest Neighbors), an ultra-scalable graph construction algorithm that avoids this ''search bottleneck'' that existing graph-based methods suffer from. PiPNN's core innovation is HashPrune, a novel online pruning algorithm which dynamically maintains sparse collections of edges. HashPrune enables PiPNN to partition the dataset into overlapping sub-problems, efficiently perform bulk distance comparisons via dense matrix multiplication kernels, and stream a subset of the edges into HashPrune. HashPrune guarantees bounded memory during index construction which permits PiPNN to build higher quality indices without the use of extra intermediate memory. Our extensive experimental study demonstrates that PiPNN builds state-of-the-art indexes up to 11.6{\texttimes} faster than Vamana (DiskANN) and up to 12.9{\texttimes} faster than HNSW. We show that these improvements extend to downstream tasks, yielding speedups of up to 1.9{\texttimes} for approximate k-NN graph construction. PiPNN is significantly more scalable than recent algorithms for fast graph construction. PiPNN builds indexes at least 19.1{\texttimes} faster than MIRAGE and 17.3{\texttimes} than FastKCNA while producing indexes that achieve significantly higher query throughput. PiPNN enables us to build, for the first time, high-quality ANN indexes on billion-scale datasets in under 20 minutes using a single multicore machine. An open-source implementation is available at https://github.com/ParAlg/PiPNN.},
+booktitle = {Proceedings of the 32nd ACM SIGKDD Conference on Knowledge Discovery and Data Mining V.2},
+pages = {4092–4102},
+numpages = {11},
+keywords = {approximate nearest neighbor search, anns, vector search, graph, history independent data structure, lsh},
+location = {Jeju Island, Republic of Korea},
+series = {KDD '26}
+}
+
+
 
 @misc{rubel2026pipnn2,
   author       = {Rubel, Tobias and Wen, Richard and Blelloch, Guy and Dhulipala, Laxman and

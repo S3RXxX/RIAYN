@@ -1,24 +1,24 @@
 \begin{abstract}
-This report asks how far randomness can carry approximate nearest-neighbour methods, using Task~1 of the
+In this report we analyze how far randomness can carry approximate nearest-neighbour methods, using Task~1 of the
 SISAP~2026 Indexing Challenge~\cite{sisap2026} as the test bed: the 15-NN graph, by dot product, of 6.35M
 Wikipedia BGE-M3 embeddings~\cite{chen2024m3} (1024 dimensions), ranked by time to recall@15~$\geq 0.8$. It has
 three parts.
 
 \textbf{Part~I (RIAYN)} is a $k$NN-graph builder. It stores rotated int8 codes plus a 1-bit sign sketch, builds
 a starting graph from random leader trees ranked in Hamming space, and refines it with Hamming-gated
-NN-descent~\cite{dong2011nndescent} run in random chunks. A \emph{Monte Carlo stopping rule} estimates the graph's
+NN-descent~\cite{dong2011nndescent} run in random chunks. A Monte Carlo stopping rule estimates the graph's
 recall after every chunk on 300 random points, post-stratified on a covariate every point already carries, and
 stops when the lower confidence bound passes 0.8. No ground truth and no portfolio of pre-tuned settings is
 needed. On a 2M-point subset with 8 CPUs, on the same machine, self-stopping RIAYN ran in \SI{27.3}{s}, against
 \SI{27.0}{s} for the winning entry's submitted configuration and \SI{76.7}{s} for second place. A study of about
-twenty stochastic mechanisms shows that randomness helps as \emph{variety} (random leaders) and as
-\emph{sampling for estimation} (the stopping rule), and not as \emph{noise} in codes or decisions.
+twenty stochastic mechanisms shows that randomness helps as variety (random leaders) and as
+sampling for estimation (the stopping rule), and not as noise in codes or decisions (at least for the ones tried).
 
 \textbf{Part~II (beam search)} surveys beam search and benchmarks its strategies on fixed HNSW and Vamana graphs
 of the same data. RIAYN's cheap-first cascade (1-bit gate, int8 traversal, exact re-rank) is also the fastest
 search strategy, at 1.6--2.1$\times$ the exact baseline. Stochastic beams never beat the deterministic one. As a
-construction step, beam search is slower than NN-descent up to recall 0.8, but it is the only way we found past
-NN-descent's ceiling: a polish after RIAYN's stop reaches 0.90 at 2M points in \SI{79}{s}.
+construction step, beam search is slower than NN-descent up to recall 0.8, but it can improve recall past
+NN-descent, for instance a polish after RIAYN's stop reaches 0.90 at 2M points in \SI{79}{s}.
 
 \textbf{Part~III (Ch\'avez's indexes)} applies the ideas of four recent search indexes by Edgar Ch\'avez to building
 the graph, at 200k and 2M points. Counting recall as SOLO does shows that RIAYN's partition loses 4 to 10 times more

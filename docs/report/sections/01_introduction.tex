@@ -12,18 +12,18 @@ vantage-point initialisation, Hamming neighbour-of-neighbour refinement, and int
 challenge submission was also PiPNN-based, with a beam search at its core, and placed poorly. That result
 motivated this work.
 
-The project asks one question from three directions: \textbf{can randomness be the organising principle?} That
+During the conference a question arised in our minds, so the project asks it from three directions: can randomness be the organising principle? That
 means random quantization, random selection, random sampling and Monte Carlo estimation, rather than more
-engineering of a deterministic pipeline. Everything must run on a 16\,GB laptop, using at most 12--14\,GB.
+engineering of a deterministic pipeline. Furthermore, everything must run on a 16\,GB laptop, using at most 12--14\,GB.
 
 \paragraph{The three parts.}
 \begin{itemize}[leftmargin=*]
-  \item \Cref{part:riayn}, \emph{RIAYN}, is the main coding goal: a $k$NN-graph builder based on stochastic
+  \item \Cref{part:riayn}, RIAYN, is the main coding goal: a $k$NN-graph builder based on stochastic
         1-bit quantization, with a Monte Carlo rule that decides when to stop.
-  \item \Cref{part:beam}, \emph{beam search}, reviews the state of the art of beam search, in general and on
+  \item \Cref{part:beam}, beam search, reviews the state of the art of beam search, in general and on
         proximity graphs, and benchmarks its strategies on our data. It also asks whether beam search can help
         to build the Task~1 graph, and measures how far the new code has moved past our challenge submission.
-  \item \Cref{part:chavez}, \emph{Ch\'avez's indexes}, studies four recent indexes by Edgar
+  \item \Cref{part:chavez}, Ch\'avez's indexes, studies four recent indexes by Edgar
         Ch\'avez~\cite{chavez2026talk} (GRAFT, Dense, MISI and SOLO) and the older ideas each revives, and
         relates them to the other two parts.
 \end{itemize}
@@ -31,7 +31,7 @@ The parts share the data, the hardware and the way recall and time are measured 
 refers to the others by label, so they can be read in any order. \Cref{sec:synthesis} draws the common
 conclusions.
 
-\paragraph{Contributions.}
+\paragraph{Main results.}
 \begin{enumerate}[leftmargin=*]
   \item (\Cref{part:riayn}.) A complete 1-bit/int8 pipeline (C++/AVX2 core, Python driver). On the same machine
         it matches the Task~1 winner's submitted configuration, at a fraction of the second-place time
@@ -47,6 +47,6 @@ conclusions.
         (\cref{sec:riayn-setup}).
   \item (\Cref{part:beam}.) A survey and benchmark of beam-search strategies on fixed graphs, stochastic beams
         included, and a test of beam search as a construction step for Task~1. RIAYN's cheap-first cascade is also
-        the fastest search strategy, and a beam polish after RIAYN's stop is the only way we found past
-        NN-descent's recall ceiling.
+        the fastest search strategy, but a beam polish after RIAYN's stop is a way to refine for recall maximization.
+  \item (\Cref{part:chavez}) A test of the ideas behind four of Ch\'avez's indexes as graph builders. His k-means cells inside RIAYN shorten the build by 11\% at 2M points.
 \end{enumerate}

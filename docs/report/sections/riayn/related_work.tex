@@ -3,8 +3,8 @@
 \paragraph{Partition-based graph construction.}
 PiPNN~\cite{rubel2026pipnn} avoids beam search during construction. It partitions the data into small
 overlapping leaves using random leaders with replication, computes all pairs inside each leaf, and merges the
-candidate edges with an online pruning step. PiPNN~II~\cite{rubel2026pipnn2} speeds up the same recipe further
-and adds a GPU version. The Task~1 winner~\cite{rubel2026task1} specialises PiPNN to the $k$NN-graph setting. It
+candidate edges with an online pruning step. PiPNN~II~\cite{rubel2026pipnn2} speeds up the same recipe further,
+adds a GPU version, and extends both to build $k$NN graphs directly. The Task~1 winner~\cite{rubel2026task1} specialises PiPNN to the $k$NN-graph setting. It
 adds random-rotation int8 codes, a 1-bit sign panel for Hamming assignment and leaves, margin-based replication,
 and up to two rounds of filtered NN-descent. GRAFT~\cite{chavez2026graft} builds search graphs in parallel and
 deterministically on a fixed scaffold of spatial-approximation trees. Ch\'avez~\cite{chavez2026dense} also builds navigable graphs without
@@ -17,7 +17,7 @@ Random projection forests~\cite{yan2018rpforest}, LargeVis~\cite{tang2016largevi
 all build a starting $k$NN graph from a few random trees, then improve it by exploring neighbours of neighbours.
 RIAYN has the same two-phase shape. Vantage-point trees~\cite{yianilos1993vptree} are the classical metric-space
 analogue, used with random vantage points by PLS~\cite{pls2026task1}. Ch\'avez et al.~\cite{chavez2001metric}
-survey pivot- and partition-based metric indexing more broadly.
+survey pivot and partition-based metric indexing more broadly.
 
 \paragraph{NN-descent.}
 NN-descent~\cite{dong2011nndescent} improves a $k$NN graph by local joins. Each point's sampled neighbours and
@@ -38,7 +38,7 @@ the codes.
 SOLO~\cite{chavez2026solo} is a metric index whose recall is computed from the index itself before any query is
 served. MISI~\cite{chavez2026misi} represents each object by its nearest points in a random sample of the data.
 Both share our view that a random sample can certify quality. Our stopping rule differs in that it
-\emph{estimates} the recall of a graph under construction, using a Monte Carlo sample and post-stratification
+estimates the recall of a graph under construction, using a Monte Carlo sample and post-stratification
 in the sense of survey sampling~\cite{holt1979poststrat}. Always-valid confidence
 sequences~\cite{howard2021confseq} would make repeated checking rigorous (\cref{sec:future}).
 
